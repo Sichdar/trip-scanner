@@ -1,0 +1,55 @@
+# Trip scanner settings. Edit on GitHub (pencil icon), then "Commit changes".
+# The next scan (every morning, or when you press "Run workflow") uses them.
+# Lines starting with # are notes and are ignored.
+
+origin = ["LIS"]        # Lisbon
+adults = 2
+months_ahead = 6        # how far ahead to look
+currency = "EUR"
+
+[weekend]               # leave Friday, back Sunday
+leave_friday_from = 18  # earliest departure from Lisbon on Friday (hour, 24 h)
+leave_sunday_from = 12  # earliest departure back on Sunday (so you get Sunday morning there)
+land_sunday_by = 18     # latest landing in Lisbon on Sunday (hour, 24 h)
+max_stops = 0           # 0 = direct flights only, 1 = one change is OK
+
+[long_weekend]          # 4 or 5 days that include a Saturday and a Sunday
+# Thu-Sun, Fri-Mon, Sat-Tue (4 days) and Wed-Sun, Thu-Mon, Fri-Tue (5 days)
+max_stops = 0
+
+[week]                  # Saturday to Saturday, or Sunday to Sunday
+max_stops = 1
+
+# Cities to scan: name = [airport codes]. Several codes = any airport of that city.
+# Each city adds about one minute to the scan. Delete a line to drop a city.
+[destinations]
+Madrid = ["MAD"]
+Barcelona = ["BCN"]
+Seville = ["SVQ"]
+Valencia = ["VLC"]
+Malaga = ["AGP"]
+Palma = ["PMI"]
+Bilbao = ["BIO"]
+Paris = ["CDG", "ORY", "BVA"]
+London = ["LHR", "LGW", "STN", "LTN"]
+Rome = ["FCO", "CIA"]
+Milan = ["MXP", "BGY", "LIN"]
+Venice = ["VCE", "TSF"]
+Naples = ["NAP"]
+Berlin = ["BER"]
+Munich = ["MUC"]
+Amsterdam = ["AMS"]
+Brussels = ["BRU", "CRL"]
+Dublin = ["DUB"]
+Edinburgh = ["EDI"]
+Prague = ["PRG"]
+Budapest = ["BUD"]
+Vienna = ["VIE"]
+Copenhagen = ["CPH"]
+Athens = ["ATH"]
+Nice = ["NCE"]
+Geneva = ["GVA"]
+Krakow = ["KRK"]
+Funchal = ["FNC"]
+"Ponta Delgada" = ["PDL"]
+Marrakech = ["RAK"]

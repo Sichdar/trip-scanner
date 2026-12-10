@@ -1,0 +1,45 @@
+name: Scan flights
+
+on:
+  schedule:
+    - cron: "15 5 * * *"        # every day at 05:15 UTC (05:15 Lisbon in winter, 06:15 in summer)
+  workflow_dispatch:             # "Run workflow" button on GitHub
+  push:
+    branches: [main]
+    paths: [settings.toml, scanner/**, docs/index.html]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Get yesterday's results (to show price changes)
+        run: |
+          git fetch --depth=1 origin gh-pages || exit 0
+          git show origin/gh-pages:results.json > docs/results.json || rm -f docs/results.json
+
+      - name: Scan Google Flights
+        run: uv run --frozen python scanner/scan.py
+
+      - name: Publish the page (gh-pages branch, one commit, no history)
+        run: |
+          mkdir site
+          cp docs/index.html docs/results.json site/
+          touch site/.nojekyll
+          cd site
+          git init -q -b gh-pages
+          git add .
+          git -c user.name="trip-scanner" -c user.email="actions@users.noreply.github.com" \
+            commit -q -m "Scan $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages

@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trips">
+<meta name="theme-color" content="#0b5cad">
+<title>Trips from Lisbon</title>
+<style>
+  :root {
+    --bg: #f4f6f9; --card: #fff; --text: #17202a; --muted: #5d6b7a; --line: #e2e7ee;
+    --accent: #0b5cad; --accent-soft: #e5f0fb; --good: #12803c; --good-soft: #e3f5e9;
+    --warn: #9a5b00; --warn-soft: #fff3dc; --bad: #b42318;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1419; --card: #1a2129; --text: #e8edf2; --muted: #98a6b5; --line: #2a333d;
+      --accent: #6cb0ff; --accent-soft: #1b2d42; --good: #5fd68a; --good-soft: #17301f;
+      --warn: #f0b860; --warn-soft: #33270f; --bad: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  header { padding: 18px 16px 8px; }
+  h1 { font-size: 22px; margin: 0 0 2px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .notice { margin: 8px 16px 0; padding: 10px 12px; border-radius: 10px; font-size: 14px;
+    background: var(--warn-soft); color: var(--warn); }
+  nav { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 16px 6px;
+    border-bottom: 1px solid var(--line); }
+  .tabs { display: flex; gap: 6px; }
+  .tabs button { flex: 1; border: 0; border-radius: 10px; padding: 10px 4px; font: inherit;
+    font-size: 15px; font-weight: 600; background: var(--card); color: var(--muted); }
+  .tabs button.on { background: var(--accent); color: #fff; }
+  .rule { font-size: 13px; color: var(--muted); margin: 8px 2px 6px; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px;
+    font: inherit; font-size: 14px; background: var(--card); color: var(--text); }
+  .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  main { padding: 10px 12px 30px; }
+  .card { background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .city { font-size: 18px; font-weight: 700; }
+  .price { font-size: 20px; font-weight: 800; white-space: nowrap; }
+  .pp { color: var(--muted); font-size: 13px; text-align: right; }
+  .dates { color: var(--muted); font-size: 14px; margin: 2px 0 8px; }
+  .leg { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; font-size: 14px; padding: 3px 0; }
+  .leg .air { color: var(--muted); }
+  .leg .p { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .badge { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); }
+  .badge.down { background: var(--good-soft); color: var(--good); }
+  .badge.up { background: var(--line); color: var(--muted); }
+  .go { display: block; margin-top: 10px; text-align: center; padding: 10px; border-radius: 10px;
+    background: var(--accent-soft); color: var(--accent); font-weight: 600; text-decoration: none; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+  footer { padding: 4px 18px 40px; color: var(--muted); font-size: 13px; }
+  footer a { color: var(--accent); }
+  footer li { margin-bottom: 6px; }
+  .more { display: block; width: 100%; border: 0; background: var(--card); color: var(--accent);
+    font: inherit; font-weight: 600; padding: 12px; border-radius: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>✈️ Trips from Lisbon</h1>
+  <div class="sub" id="sub">Loading…</div>
+</header>
+<div id="notice"></div>
+<nav>
+  <div class="tabs" id="tabs">
+    <button data-k="weekend" class="on">Weekend</button>
+    <button data-k="long_weekend">Long weekend</button>
+    <button data-k="week">Week</button>
+  </div>
+  <div class="rule" id="rule"></div>
+  <div class="chips" id="filters"></div>
+  <div class="chips" id="months" style="margin-top:6px"></div>
+</nav>
+<main id="list"></main>
+<footer id="foot"></footer>
+
+<script>
+const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const state = { kind: "weekend", perCity: true, noBagExtra: false, month: "all", shown: 40 };
+let data = null;
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const d = iso => new Date(iso.slice(0, 10) + "T12:00:00");
+const dayLabel = iso => { const x = d(iso); return `${DAYS[x.getDay()]} ${x.getDate()} ${MONTHS[x.getMonth()]}`; };
+const hm = iso => iso.slice(11, 16);
+const money = n => (data.settings.currency === "EUR" ? "€" : "") + Math.round(n);
+
+// GitHub links worked out from the page address (owner.github.io/repo)
+const owner = location.hostname.endsWith("github.io") ? location.hostname.split(".")[0] : null;
+const repo = owner ? location.pathname.split("/").filter(Boolean)[0] : null;
+const gh = owner && repo ? `https://github.com/${owner}/${repo}` : null;
+
+function rule() {
+  const s = data.settings;
+  const w = s.weekend || {}, stops = n => n === 0 ? "direct only" : `up to ${n} change${n > 1 ? "s" : ""}`;
+  return {
+    weekend: `Out Friday from ${w.leave_friday_from}:00, back Sunday leaving from ${w.leave_sunday_from ?? 0}:00 and landing by ${w.land_sunday_by}:00 · ${stops(w.max_stops)}`,
+    long_weekend: `4–5 days with Saturday and Sunday (Thu–Sun, Fri–Mon, Sat–Tue, Wed–Sun, Thu–Mon, Fri–Tue) · cheapest per city and weekend · ${stops((s.long_weekend||{}).max_stops)}`,
+    week: `Saturday to Saturday or Sunday to Sunday · ${stops((s.week||{}).max_stops)}`,
+  }[state.kind];
+}
+
+function legHtml(icon, f) {
+  const nextDay = f.arr.slice(0, 10) !== f.dep.slice(0, 10) ? "<sup>+1</sup>" : "";
+  const stops = f.stops === 0 ? "direct" : `${f.stops} stop${f.stops > 1 ? "s" : ""}`;
+  return `<div class="leg"><span>${icon}</span>
+    <span>${hm(f.dep)}–${hm(f.arr)}${nextDay} <span class="air">${esc(f.airline)} · ${stops} · ${esc(f.from)}→${esc(f.to)}</span></span>
+    <span class="p">${money(f.price)}</span></div>`;
+}
+
+function card(t) {
+  const badges = [];
+  if (t.bag_extra) badges.push(`<span class="badge">🧳 cabin bag usually extra</span>`);
+  if (t.out.self_transfer || t.back.self_transfer) badges.push(`<span class="badge">self-transfer</span>`);
+  if (t.was != null) badges.push(t.was > t.total
+    ? `<span class="badge down">↓ ${money(t.was - t.total)} cheaper than yesterday</span>`
+    : `<span class="badge up">↑ was ${money(t.was)}</span>`);
+  return `<div class="card">
+    <div class="top"><div class="city">${esc(t.city)}</div>
+      <div><div class="price">${money(t.total)}</div><div class="pp">${money(t.pp)} each</div></div></div>
+    <div class="dates">${dayLabel(t.out.dep)} → ${dayLabel(t.back.dep)} · ${t.days} days · ${esc(t.kind)}</div>
+    ${legHtml("🛫", t.out)}${legHtml("🛬", t.back)}
+    ${badges.length ? `<div class="badges">${badges.join("")}</div>` : ""}
+    <a class="go" href="${esc(t.link)}" target="_blank" rel="noopener">Check on Google Flights</a>
+  </div>`;
+}
+
+function filtered() {
+  let list = (data.trips[state.kind] || []);
+  if (state.noBagExtra) list = list.filter(t => !t.bag_extra);
+  if (state.month !== "all") list = list.filter(t => t.out.dep.slice(0, 7) === state.month);
+  if (state.perCity) { const seen = new Set(); list = list.filter(t => !seen.has(t.city) && seen.add(t.city)); }
+  return list;
+}
+
+function render() {
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.k === state.kind));
+  document.getElementById("rule").textContent = rule();
+  const f = [
+    ["perCity", "Cheapest per city"],
+    ["noBagExtra", "Hide cabin-bag-extra airlines"],
+  ];
+  document.getElementById("filters").innerHTML = f.map(([k, label]) =>
+    `<button class="chip ${state[k] ? "on" : ""}" data-f="${k}">${label}</button>`).join("");
+  const months = [...new Set((data.trips[state.kind] || []).map(t => t.out.dep.slice(0, 7)))].sort();
+  if (state.month !== "all" && !months.includes(state.month)) state.month = "all";
+  document.getElementById("months").innerHTML = [["all", "All months"], ...months.map(m =>
+    [m, MONTHS[+m.slice(5, 7) - 1] + (m.slice(0, 4) !== String(new Date().getFullYear()) ? " " + m.slice(2, 4) : "")])]
+    .map(([k, l]) => `<button class="chip ${state.month === k ? "on" : ""}" data-m="${k}">${l}</button>`).join("");
+
+  const list = filtered();
+  const shown = list.slice(0, state.shown);
+  document.getElementById("list").innerHTML = shown.length
+    ? shown.map(card).join("") + (list.length > shown.length
+        ? `<button class="more" id="more">Show more (${list.length - shown.length} left)</button>` : "")
+    : `<div class="empty">No trips match these filters.</div>`;
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || !data) return;
+  if (b.dataset.k) { state.kind = b.dataset.k; state.shown = 40; window.scrollTo(0, 0); }
+  else if (b.dataset.f) { state[b.dataset.f] = !state[b.dataset.f]; state.shown = 40; }
+  else if (b.dataset.m) { state.month = b.dataset.m; state.shown = 40; }
+  else if (b.id === "more") state.shown += 40;
+  else return;
+  render();
+});
+
+async function load() {
+  const file = new URLSearchParams(location.search).get("file") || "results.json";
+  try {
+    const r = await fetch(file + "?t=" + Date.now(), { cache: "no-store" });
+    data = await r.json();
+  } catch (e) {
+    document.getElementById("sub").textContent = "No results yet: the first scan hasn't finished.";
+    return;
+  }
+  const when = new Date(data.generated);
+  const hours = (Date.now() - when) / 36e5;
+  const st = data.stats;
+  document.getElementById("sub").textContent =
+    `${data.settings.adults} adults · prices for all ${data.settings.adults}, round trip · updated ` +
+    when.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) +
+    ` · ${st.cities} cities`;
+  const notes = [];
+  if (hours > 36) notes.push(`⚠️ These prices are ${Math.round(hours / 24)} days old: the daily scan may have stopped.`);
+  if (st.failed > st.searches * 0.1) notes.push(`⚠️ ${st.failed} of ${st.searches} searches failed in the last scan, so some trips may be missing.`);
+  document.getElementById("notice").innerHTML = notes.map(n => `<div class="notice">${esc(n)}</div>`).join("");
+  document.getElementById("foot").innerHTML = `<ul>
+    <li>Prices come from Google Flights, for ${data.settings.adults} people, economy, without a cabin bag. Each trip pairs the cheapest flight out with the cheapest flight back, so they may be two separate tickets.</li>
+    <li>Prices change: tap <b>Check on Google Flights</b> to see today's price, set the bags filter, and book.</li>
+    <li>🧳 = low-cost airline whose cheapest fare only allows a small under-seat bag.</li>
+    ${gh ? `<li><a href="${gh}/edit/main/settings.toml">Change cities or times</a> · <a href="${gh}/actions/workflows/scan.yml">Run a scan now</a> (GitHub login needed)</li>` : ""}
+    <li>Last scan: ${st.searches} searches in ${Math.round(st.seconds / 60)} min, ${st.failed} failed.</li>
+  </ul>`;
+  render();
+}
+load();
+</script>
+</body>
+</html>
