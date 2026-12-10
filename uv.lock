@@ -477,11 +477,15 @@ name = "trip-scanning-tool"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "curl-cffi" },
     { name = "flights" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "flights", specifier = ">=0.11.1" }]
+requires-dist = [
+    { name = "curl-cffi", specifier = ">=0.17" },
+    { name = "flights", specifier = ">=0.11.1" },
+]
 
 [[package]]
 name = "typer"

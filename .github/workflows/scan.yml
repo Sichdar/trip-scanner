@@ -10,7 +10,7 @@ on:
         default: "80"
   push:
     branches: [main]
-    paths: [settings.toml, scanner/scan.py]   # a page-only change goes out through page.yml, without a scan
+    paths: [settings.toml, scanner/scan.py, scanner/stays.py]   # a page-only change goes out through page.yml, without a scan
 
 permissions:
   contents: write
@@ -33,14 +33,20 @@ jobs:
           git fetch --depth=1 origin gh-pages || exit 0
           git show origin/gh-pages:results.json > docs/results.json || rm -f docs/results.json
           git show origin/gh-pages:cache.json.gz > docs/cache.json.gz || rm -f docs/cache.json.gz
+          git show origin/gh-pages:stays.json > docs/stays.json || rm -f docs/stays.json
 
       - name: Scan Google Flights (80 minutes of searches, oldest prices first)
         run: uv run --frozen python scanner/scan.py --minutes ${{ inputs.minutes || 80 }}
+
+      - name: Live hotel prices for the trips shown first (Google Hotels, up to 12 minutes)
+        continue-on-error: true        # flights still publish if hotels fail
+        run: uv run --frozen python scanner/stays.py --minutes 12
 
       - name: Publish the page (gh-pages branch, one commit, no history)
         run: |
           mkdir site
           cp docs/results.json docs/cache.json.gz docs/status.json site/
+          cp docs/stays.json site/ || true
           # newest page from main, in case it changed while this scan was running
           git fetch -q --depth=1 origin main
           git show FETCH_HEAD:docs/index.html > site/index.html

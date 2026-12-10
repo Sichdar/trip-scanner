@@ -35,8 +35,9 @@
   .notice { margin: 8px 16px 0; padding: 10px 12px; border-radius: 10px; font-size: 14px;
     background: var(--warn-soft); color: var(--warn); }
   .notice.info { background: var(--accent-soft); color: var(--accent); }
-  nav { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 16px 6px;
-    border-bottom: 1px solid var(--line); }
+  nav { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 16px 8px;
+    border-bottom: 1px solid var(--line); }  /* only the tabs stay on screen while scrolling */
+  .filterbox { padding: 0 16px 6px; border-bottom: 1px solid var(--line); }
   .tabs { display: flex; gap: 6px; }
   .tabs button { flex: 1; border: 0; border-radius: 10px; padding: 10px 4px; font: inherit;
     font-size: 15px; font-weight: 600; background: var(--card); color: var(--muted); }
@@ -44,6 +45,7 @@
   .rule { font-size: 13px; color: var(--muted); margin: 8px 2px 6px; }
   .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
+  #filters { flex-wrap: wrap; }  /* all filters visible, no sideways scrolling */
   .chip { flex: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px;
     font: inherit; font-size: 14px; background: var(--card); color: var(--text); }
   .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
@@ -132,6 +134,23 @@
     letter-spacing: 1px; color: #5a3d00; background: linear-gradient(135deg, #ffe58a, #e0a915); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
   .badge.gold { background: #fff2c4; color: #7a5300; }
   @media (prefers-color-scheme: dark) { .badge.gold { background: #3a2f0c; color: #ffd75e; } }
+  button.stars { border: 0; font-family: inherit; cursor: pointer; }
+  /* switches row: adults + gold only */
+  .switches { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; white-space: nowrap; }
+  .seg { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+  .seg button { border: 0; background: none; font: inherit; font-size: 13px; padding: 5px 9px; border-radius: 999px; color: var(--muted); }
+  .seg button.on { background: var(--accent); color: #fff; font-weight: 600; }
+  .tog { display: flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--card); color: var(--text);
+    font: inherit; font-size: 13px; padding: 3px 4px 3px 9px; border-radius: 999px; }
+  .tog .knob { width: 34px; height: 20px; border-radius: 999px; background: var(--line); position: relative; transition: background .15s; }
+  .tog .knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: left .15s; }
+  .tog.on { border-color: #d4a017; }
+  .tog.on .knob { background: #d4a017; }
+  .tog.on .knob::after { left: 16px; }
+  .info { border: 0; background: none; font: inherit; font-size: 18px; line-height: 1; color: var(--accent); padding: 4px; }
+  .live { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--good-soft); color: var(--good); font-weight: 600; margin-left: 4px; }
+  .gold-ex { font-size: 14px; } .gold-ex p { margin: 0 0 8px; }
 </style>
 </head>
 <body>
@@ -151,10 +170,13 @@
     <button data-k="week">Week</button>
     <button data-k="costs">💶 Costs</button>
   </div>
+</nav>
+<div class="filterbox">
+  <div class="switches" id="switches"></div>
   <div class="rule" id="rule"></div>
   <div class="chips" id="filters"></div>
   <div class="chips" id="months" style="margin-top:6px"></div>
-</nav>
+</div>
 <main id="list"></main>
 <footer id="foot"></footer>
 
@@ -172,6 +194,13 @@
   </div>
 </div>
 
+<div class="sheet" id="goldSheet" hidden>
+  <div class="sheet-box" role="dialog" aria-label="Gold ring">
+    <div class="sheet-head"><b>★★ What the gold ring means</b><button class="x" data-close="goldSheet" aria-label="Close">✕</button></div>
+    <div class="st gold-ex" id="goldBody"></div>
+  </div>
+</div>
+
 <script>
 const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -181,15 +210,18 @@ const store = {  // settings remembered on this phone
   set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 const prefs = store.get("trip-prefs", {});
-const SORTS = { total: "flights, total", day: "flights, a day", trip: "whole trip, total", tripday: "whole trip, a day" };
+const SORTS = { total: "Flights only, total €", day: "Flights only, €/day", trip: "Whole trip, total €", tripday: "Whole trip, €/day" };
 const DEAL = 0.65;  // gold ring: flights a day at most 65% of the usual for that city and trip type
 const state = { kind: "weekend", perCity: prefs.perCity ?? true, noBagExtra: prefs.noBagExtra ?? false,
   dealsOnly: prefs.dealsOnly ?? false,
   sort: SORTS[prefs.sort] ? prefs.sort : "total", stay: prefs.stay === "mid" ? "mid" : "budget",
-  spend: Number.isFinite(prefs.spend) ? prefs.spend : 70, month: "all", shown: 40 };
+  adults: prefs.adults === 1 ? 1 : 2,
+  // spending is kept per person; older phones saved it for 2
+  spendPP: Number.isFinite(prefs.spendPP) ? prefs.spendPP : Number.isFinite(prefs.spend) ? prefs.spend / 2 : 35,
+  month: "all", shown: 40 };
 const savePrefs = () => store.set("trip-prefs", { perCity: state.perCity, noBagExtra: state.noBagExtra, dealsOnly: state.dealsOnly,
-  sort: state.sort, stay: state.stay, spend: state.spend });
-let data = null, status = null, run = null, pollTimer = null, costs = {};
+  sort: state.sort, stay: state.stay, adults: state.adults, spendPP: state.spendPP });
+let data = null, status = null, run = null, pollTimer = null, costs = {}, stays = {}, shownList = [];
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const d = iso => new Date(iso.slice(0, 10) + "T12:00:00");
@@ -198,7 +230,15 @@ const hm = iso => iso.slice(11, 16);
 const money = n => (data?.settings.currency === "EUR" || !data ? "€" : "") + Math.round(n);
 const when = iso => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const clock = iso => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-const perDay = t => t.total / t.days;
+// The scan prices flights for settings.adults (2). For 1 adult the page shows that price ÷ 2 × 1
+// (one seat at the same fare); Google can be a few euros off when only one seat is left at a fare.
+const scale = () => state.adults / (data?.settings.adults || 2);
+const fl = n => n * scale();             // a flight price for the chosen number of adults
+const perDay = t => t.total / t.days;    // for comparing and sorting (same order for 1 or 2)
+const people = (n = state.adults) => n === 1 ? "1 adult" : `${n} adults`;
+const forPeople = () => state.adults === 1 ? "for 1" : `for both`;
+const stayOf = t => stays[`${t.city}|${t.out.dep.slice(0, 10)}|${t.back.dep.slice(0, 10)}`] || null;
+const kindName = k => ({ weekend: "weekend", long_weekend: "long weekend", week: "week" }[k] || k);
 
 // usual price = median flights-a-day per city and trip type (needs 5+ trips to compare)
 let usual = {};
@@ -222,19 +262,24 @@ const dealPct = (t, kind = state.kind) => {
 
 // Whole trip = flights + nights × room + airport transport both ways + spending.
 // Spending counts the two travel days as half days, so it is nights × daily amount.
+// Room: the live Google Hotels price for this trip's dates when the scan looked it up
+// (budget = 2nd cheapest hotel rated 3.5+, mid-range = their middle price), else the costs.toml estimate.
+// A room for 1 is counted at the room price for 2 (often the same; singles are sometimes a bit less).
 function whole(t) {
   const c = costs[t.city];
   if (!c) return null;
-  const n = data.settings.adults;
+  const n = state.adults;
   const nights = Math.max(1, Math.round((d(t.back.dep) - d(t.out.dep)) / 864e5));
-  const room = state.stay === "mid" ? c.stay_mid : c.stay_budget;
+  const live = stayOf(t);
+  const room = live ? (state.stay === "mid" ? live.mid : live.low) : (state.stay === "mid" ? c.stay_mid : c.stay_budget);
   const stay = nights * room;
   const taxi = c.taxi * 2;
   const transport = c.bus != null ? c.bus * n * 2 : taxi;
-  const daily = state.spend * c.level;
+  const daily = state.spendPP * n * c.level;
   const spend = nights * daily;
-  const total = t.total + stay + transport + spend;
-  return { nights, room, stay, transport, taxi, byTaxi: c.bus == null, daily, spend, total, perDay: total / t.days };
+  const flights = fl(t.total);
+  const total = flights + stay + transport + spend;
+  return { nights, room, live, stay, transport, taxi, byTaxi: c.bus == null, daily, spend, flights, total, perDay: total / t.days };
 }
 const sortKey = t => {
   if (state.sort === "day") return perDay(t);
@@ -245,12 +290,12 @@ const sortKey = t => {
   return t.total;
 };
 const hotelLinks = (city, inD, outD) => {
-  const q = encodeURIComponent(city), n = data.settings.adults;
+  const q = encodeURIComponent(city), n = state.adults;
   const dates = inD ? `&checkin=${inD}&checkout=${outD}` : "";
   return `<div class="links">
     <a href="https://www.booking.com/searchresults.html?ss=${q}${dates}&group_adults=${n}&no_rooms=1&group_children=0" target="_blank" rel="noopener">🏨 Booking</a>
     <a href="https://www.airbnb.com/s/${q}/homes?adults=${n}${dates}" target="_blank" rel="noopener">🏠 Airbnb</a>
-    <a href="https://www.google.com/travel/search?q=${encodeURIComponent(`hotels in ${city}` + (inD ? ` from ${inD} to ${outD} for ${n} adults` : ""))}&hl=en&gl=PT&curr=EUR" target="_blank" rel="noopener">🔎 Google</a>
+    <a href="https://www.google.com/travel/search?q=${encodeURIComponent(`hotels in ${city}` + (inD ? ` from ${inD} to ${outD} for ${people(n)}` : ""))}&hl=en&gl=PT&curr=EUR" target="_blank" rel="noopener">🔎 Google</a>
   </div>`;
 };
 
@@ -277,43 +322,58 @@ function legHtml(icon, f) {
   const stops = f.stops === 0 ? "direct" : `${f.stops} stop${f.stops > 1 ? "s" : ""}`;
   return `<div class="leg"><span>${icon}</span>
     <span>${hm(f.dep)}–${hm(f.arr)}${nextDay} <span class="air">${esc(f.airline)} · ${stops} · ${esc(f.from)}→${esc(f.to)}</span></span>
-    <span class="p">${money(f.price)}</span></div>`;
+    <span class="p">${money(fl(f.price))}</span></div>`;
 }
 
-function card(t) {
+// Google Flights link from the scan says "for 2 adults": switch it to the chosen number
+const flightLink = t => t.link.replace(/for%20\d%20adults?/, encodeURIComponent(`for ${people()}`));
+
+function card(t, i) {
   const badges = [];
   const deal = dealPct(t);
-  if (deal) badges.push(`<span class="badge gold">★★ ${deal}% below the usual ${esc(t.city)} ${state.kind === "week" ? "week" : state.kind === "weekend" ? "weekend" : "long weekend"}</span>`);
+  if (deal) badges.push(`<span class="badge gold">★★ ${deal}% below the usual ${esc(t.city)} ${kindName(state.kind)}</span>`);
   if (t.bag_extra) badges.push(`<span class="badge">🧳 cabin bag usually extra</span>`);
   if (t.checked && (Date.now() - new Date(t.checked + "T12:00:00")) / 864e5 > 1.5)
     badges.push(`<span class="badge up">price checked ${dayLabel(t.checked)}</span>`);
   if (t.out.self_transfer || t.back.self_transfer) badges.push(`<span class="badge">self-transfer</span>`);
   if (t.was != null) badges.push(t.was > t.total
-    ? `<span class="badge down">↓ ${money(t.was - t.total)} cheaper than yesterday</span>`
-    : `<span class="badge up">↑ was ${money(t.was)}</span>`);
-  return `<div class="card ${deal ? "deal" : ""}">${deal ? `<span class="stars" aria-label="good value">★★</span>` : ""}
+    ? `<span class="badge down">↓ ${money(fl(t.was - t.total))} cheaper than yesterday</span>`
+    : `<span class="badge up">↑ was ${money(fl(t.was))}</span>`);
+  return `<div class="card ${deal ? "deal" : ""}">${deal ? `<button class="stars" data-gold="${i}" aria-label="Good value: what does this mean?">★★</button>` : ""}
     <div class="top"><div class="city">${esc(t.city)}</div>
-      <div><div class="price">${money(t.total)}</div><div class="pp">${money(t.pp)} each</div>
-      <div class="pp ${state.sort === "day" ? "hi" : ""}">${money(perDay(t))} a day</div></div></div>
+      <div><div class="price">${money(fl(t.total))}</div>${state.adults > 1 ? `<div class="pp">${money(t.pp)} each</div>` : `<div class="pp">for 1</div>`}
+      <div class="pp ${state.sort === "day" ? "hi" : ""}">${money(fl(perDay(t)))}/day</div></div></div>
     <div class="dates">${dayLabel(t.out.dep)} → ${dayLabel(t.back.dep)} · ${t.days} days · ${esc(t.kind)}</div>
     ${legHtml("🛫", t.out)}${legHtml("🛬", t.back)}
     ${badges.length ? `<div class="badges">${badges.join("")}</div>` : ""}
     ${wholeHtml(t)}
-    <a class="go" href="${esc(t.link)}" target="_blank" rel="noopener">Check on Google Flights</a>
+    <a class="go" href="${esc(flightLink(t))}" target="_blank" rel="noopener">Check on Google Flights</a>
   </div>`;
+}
+
+function goldExplain(t) {
+  const u = usual[state.kind]?.[t.city];
+  const kn = kindName(state.kind);
+  return `<p>A gold ring and ★★ mark a <b>good-value trip</b>: its flights cost at least ${Math.round((1 - DEAL) * 100)}% less a day than usual for that city and trip type.</p>
+    ${t && u ? `<p><b>This one:</b> ${esc(t.city)} ${kn} flights usually cost about <b>${money(fl(u))} a day</b> ${forPeople()}. This trip costs <b>${money(fl(perDay(t)))} a day</b>, ${dealPct(t)}% less.</p>` : ""}
+    <p>“Usual” is the middle price of all the ${kn} trips to that city in the list (a city needs 5 or more trips to compare). So a cheap Paris weekend can get a gold ring, not only cities that are always cheap.</p>
+    <p>It looks at flights only, not the hotel. Turn on <b>★★ Gold only</b> at the top to see just these trips.</p>`;
 }
 
 function wholeHtml(t) {
   const w = whole(t);
   if (!w) return "";
-  const c = costs[t.city], n = data.settings.adults;
+  const c = costs[t.city], n = state.adults;
   const hi = state.sort === "trip" || state.sort === "tripday";
+  const stayNote = w.live
+    ? `live from Google Hotels ${dayLabel(w.live.t)}, ${w.live.n} hotels`
+    : "estimate";
   return `<details class="whole ${hi ? "hi" : ""}">
-    <summary><span>Whole trip ≈ <b>${money(w.total)}</b> · <b>${money(w.perDay)}</b> a day</span><span class="more-i">details ▾</span></summary>
+    <summary><span>Whole trip ≈ <b>${money(w.total)}</b> · <b>${money(w.perDay)}</b>/day${w.live ? `<span class="live">🏨 live</span>` : ""}</span><span class="more-i">details ▾</span></summary>
     <div class="brk">
-      <span>✈️</span><span>Flights</span><span>${money(t.total)}</span>
-      <span>🏨</span><span>${w.nights} night${w.nights > 1 ? "s" : ""} × ${money(w.room)} (${state.stay === "mid" ? "mid-range" : "budget"})</span><span>${money(w.stay)}</span>
-      <span>${w.byTaxi ? "🚕" : "🚌"}</span><span>Airport both ways, ${w.byTaxi ? "taxi" : `${n} people`}${w.byTaxi ? "" : ` · taxi would be ${money(w.taxi)}`}</span><span>${money(w.transport)}</span>
+      <span>✈️</span><span>Flights ${forPeople()}</span><span>${money(w.flights)}</span>
+      <span>🏨</span><span>${w.nights} night${w.nights > 1 ? "s" : ""} × ${money(w.room)} (${state.stay === "mid" ? "mid-range" : "budget"}, ${stayNote})</span><span>${money(w.stay)}</span>
+      <span>${w.byTaxi ? "🚕" : "🚌"}</span><span>Airport both ways, ${w.byTaxi ? "taxi" : `${n === 1 ? "1 person" : n + " people"}`}${w.byTaxi ? "" : ` · taxi would be ${money(w.taxi)}`}</span><span>${money(w.transport)}</span>
       <span>🍽️</span><span>${w.nights} × ${money(w.daily)} spending (travel days count half)</span><span>${money(w.spend)}</span>
     </div>
     <div class="how">${esc(c.how || "")}</div>
@@ -322,7 +382,7 @@ function wholeHtml(t) {
 }
 
 function costsView() {
-  const n = data?.settings.adults ?? 2;
+  const n = state.adults;
   const best = {};  // cheapest whole trip per city and trip type
   for (const kind of ["weekend", "long_weekend", "week"])
     for (const t of data.trips[kind] || []) {
@@ -332,7 +392,7 @@ function costsView() {
     }
   const cities = Object.keys(costs).map(city => {
     const c = costs[city];
-    const day = (state.stay === "mid" ? c.stay_mid : c.stay_budget) + state.spend * c.level;
+    const day = (state.stay === "mid" ? c.stay_mid : c.stay_budget) + state.spendPP * n * c.level;
     return { city, c, day };
   }).sort((a, b) => a.day - b.day);
   const lvl = l => l < 0.85 ? "cheap" : l < 1.05 ? "like Lisbon" : l < 1.3 ? "a bit dearer" : l < 1.6 ? "dear" : "very dear";
@@ -342,9 +402,10 @@ function costsView() {
       <button class="chip ${state.stay === "budget" ? "on" : ""}" data-stay="budget">Budget</button>
       <button class="chip ${state.stay === "mid" ? "on" : ""}" data-stay="mid">Mid-range</button>
     </div>
-    <b>Spending a day for ${n}</b> at Lisbon prices: <span class="val" id="spendVal">${money(state.spend)}</span>
-    <input type="range" id="spend" min="20" max="200" step="5" value="${state.spend}" aria-label="Spending a day">
+    <b>Spending a day ${forPeople()}</b> at Lisbon prices: <span class="val" id="spendVal">${money(state.spendPP * n)}</span>
+    <input type="range" id="spend" min="${10 * n}" max="${100 * n}" step="5" value="${Math.round(state.spendPP * n / 5) * 5}" aria-label="Spending a day">
     <p>Food, drinks, coffee, small entries. Each city scales it by its price level (Paris about ×1.45, Krakow ×0.75).</p>
+    <p>🏨 <b>Live hotel prices:</b> every morning the scan looks up Google Hotels for the trips shown first (cheapest, cheapest a day, gold ones; about 170). Those trips use the live price for their dates and show <span class="live">🏨 live</span>; the others use the estimates below.${n === 1 ? " A room for 1 is counted at the price for 2: it is often the same, single rooms are sometimes a bit less." : ""}</p>
   </div>`;
   const cards = cities.map(({ city, c, day }) => {
     const found = ["weekend", "long_weekend", "week"].map(k => best[city + "|" + k])
@@ -354,7 +415,7 @@ function costsView() {
         <div><div class="price">${money(day)}</div><div class="pp">a day, stay + spending</div></div></div>
       <div class="cgrid">
         <span>🏨</span><span>Budget / mid-range, a night</span><span class="n">${money(c.stay_budget)} / ${money(c.stay_mid)}</span>
-        <span>🍽️</span><span>Spending a day (×${c.level})</span><span class="n">${money(state.spend * c.level)}</span>
+        <span>🍽️</span><span>Spending a day (×${c.level})</span><span class="n">${money(state.spendPP * n * c.level)}</span>
         <span>🚌</span><span>Airport bus/train, one way each</span><span class="n">${c.bus != null ? money(c.bus) : "—"}</span>
         <span>🚕</span><span>Taxi or Uber, one way</span><span class="n">${money(c.taxi)}</span>
       </div>
@@ -376,8 +437,22 @@ function filtered() {
   return list;
 }
 
+function switches() {
+  const goldCount = state.kind === "costs" ? 0 : (data.trips[state.kind] || []).filter(t => dealPct(t)).length;
+  document.getElementById("switches").innerHTML =
+    `<div class="seg" role="group" aria-label="Travellers">
+      <button data-adults="1" class="${state.adults === 1 ? "on" : ""}" aria-pressed="${state.adults === 1}">1 adult</button>
+      <button data-adults="2" class="${state.adults === 2 ? "on" : ""}" aria-pressed="${state.adults === 2}">2 adults</button>
+    </div>` + (state.kind === "costs" ? "" :
+    `<button class="tog ${state.dealsOnly ? "on" : ""}" data-f="dealsOnly" role="switch" aria-checked="${state.dealsOnly}">★★ Gold only<span class="knob"></span></button>
+     <button class="info" id="goldInfo" aria-label="What is gold? ${goldCount} trips here">ⓘ</button>`);
+  const sub = document.getElementById("sub");
+  if (data.generated) sub.textContent = `Prices for ${people()}, round trip · updated ${when(data.generated)} · ${data.stats.cities} cities`;
+}
+
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.k === state.kind));
+  switches();
   if (state.kind === "costs") {
     document.getElementById("rule").textContent = "Estimated costs at each city, cheapest first. Your choices here also set the “Whole trip” price on every trip.";
     document.getElementById("filters").innerHTML = "";
@@ -387,9 +462,8 @@ function render() {
   }
   document.getElementById("rule").textContent = rule();
   const f = [
-    ["dealsOnly", "★★ Good value only"],
-    ["perCity", "Cheapest per city"],
-    ["noBagExtra", "Hide cabin-bag-extra airlines"],
+    ["perCity", "1 per city"],
+    ["noBagExtra", "No 🧳 bag-fee airlines"],
   ];
   document.getElementById("filters").innerHTML =
     `<select class="chip" id="sort" aria-label="Sort">${Object.entries(SORTS).map(([k, l]) =>
@@ -403,8 +477,9 @@ function render() {
 
   const list = filtered();
   const shown = list.slice(0, state.shown);
+  shownList = shown;
   document.getElementById("list").innerHTML = shown.length
-    ? shown.map(card).join("") + (list.length > shown.length
+    ? shown.map((t, i) => card(t, i)).join("") + (list.length > shown.length
         ? `<button class="more" id="more">Show more (${list.length - shown.length} left)</button>` : "")
     : `<div class="empty">No trips match these filters.</div>`;
 }
@@ -513,20 +588,26 @@ document.addEventListener("click", async e => {
     if (!/^(github_pat_|ghp_)\w{20,}$/.test(v)) { hint("❌ That doesn't look like a GitHub key (it starts with github_pat_)."); return; }
     store.set("trip-gh-key", v); hint("✅ Key saved. Now tap <b>Start a new scan now</b>."); showRun(); return;
   }
+  if (b.dataset.close) { document.getElementById(b.dataset.close).hidden = true; return; }
+  if (b.dataset.gold != null || b.id === "goldInfo") {
+    document.getElementById("goldBody").innerHTML = goldExplain(b.dataset.gold != null ? shownList[+b.dataset.gold] : null);
+    document.getElementById("goldSheet").hidden = false; return;
+  }
   if (b.id === "forget") { store.set("trip-gh-key", null); hint("Key removed from this phone."); showRun(); return; }
   if (!data) return;
   if (b.dataset.k) { state.kind = b.dataset.k; state.shown = 40; window.scrollTo(0, 0); }
   else if (b.dataset.stay) { state.stay = b.dataset.stay; savePrefs(); }
+  else if (b.dataset.adults) { state.adults = +b.dataset.adults; savePrefs(); }
   else if (b.dataset.f) { state[b.dataset.f] = !state[b.dataset.f]; state.shown = 40; savePrefs(); }
   else if (b.dataset.m) { state.month = b.dataset.m; state.shown = 40; }
   else if (b.id === "more") state.shown += 40;
   else return;
   render();
 });
-sheet.addEventListener("click", e => { if (e.target === sheet) sheet.hidden = true; });
+document.querySelectorAll(".sheet").forEach(s => s.addEventListener("click", e => { if (e.target === s) s.hidden = true; }));
 document.addEventListener("change", e => {
   if (e.target.id === "sort") { state.sort = e.target.value; state.shown = 40; savePrefs(); render(); }
-  if (e.target.id === "spend") { state.spend = +e.target.value; savePrefs(); render(); }
+  if (e.target.id === "spend") { state.spendPP = +e.target.value / state.adults; savePrefs(); render(); }
 });
 document.addEventListener("input", e => {
   if (e.target.id === "spend") document.getElementById("spendVal").textContent = money(+e.target.value);
@@ -547,12 +628,10 @@ async function load() {
   }
   try { status = await getJson("status.json"); } catch (e) { status = null; }
   try { costs = (await getJson("costs.json")).cities || {}; } catch (e) { costs = {}; }
+  try { stays = (await getJson("stays.json")).stays || {}; } catch (e) { stays = {}; }
   computeUsual();
   const hours = (Date.now() - new Date(data.generated)) / 36e5;
   const st = data.stats;
-  document.getElementById("sub").textContent =
-    `${data.settings.adults} adults · prices for all ${data.settings.adults}, round trip · updated ` +
-    when(data.generated) + ` · ${st.cities} cities`;
   const notes = [];
   if (status && status.coverage < 0.9 && new Date(status.finished) > new Date(data.generated)) {
     const perRun = status.searches / status.needed;
@@ -565,10 +644,11 @@ async function load() {
   document.getElementById("notice").innerHTML = notes.map(([c, n]) => `<div class="notice ${c}">${esc(n)}</div>`).join("");
   const last = status || { searches: st.searches, failed: st.failed, seconds: st.seconds };
   document.getElementById("foot").innerHTML = `<ul>
-    <li>Prices come from Google Flights, for ${data.settings.adults} people, economy, without a cabin bag. Each trip pairs the cheapest flight out with the cheapest flight back, so they may be two separate tickets.</li>
-    <li>“A day” is the total price for both of you divided by the number of days of the trip.</li>
+    <li>Prices come from Google Flights, economy, without a cabin bag. The scan prices 2 adults; with <b>1 adult</b> the page shows half (one seat at the same fare). Each trip pairs the cheapest flight out with the cheapest flight back, so they may be two separate tickets.</li>
+    <li><b>Sort</b>: <b>Flights only</b> = just the plane tickets; <b>Whole trip</b> = flights + place to stay + airport transport + spending. <b>total €</b> = the price of the whole trip; <b>€/day</b> = that price divided by the days of the trip (so a cheap week can beat a weekend).</li>
+    <li><b>1 per city</b> = only the cheapest trip of each city. <b>No 🧳 bag-fee airlines</b> = hides Ryanair, easyJet, Wizz and others whose cheapest fare only allows a small under-seat bag.</li>
     <li><b>★★ Gold ring = good value:</b> the flights cost a day at least ${Math.round((1 - DEAL) * 100)}% less than usual for that city and trip type (usual = the middle price of all its trips in the list). It compares like with like, so a cheap Paris weekend can get one, not just cities that are always cheap.</li>
-    <li><b>Whole trip</b> adds estimated costs to the flights: nights × a room for ${data.settings.adults}, airport bus or train both ways, and spending a day (set in 💶 Costs; the two travel days count as half days). These are typical off-peak prices, not live ones: summer and holidays cost more. Tap a trip's hotel buttons for real prices on its dates.</li>
+    <li><b>Whole trip</b> adds estimated costs to the flights: nights × a room, airport bus or train both ways, and spending a day (set in 💶 Costs; the two travel days count as half days). Trips marked <span class="live">🏨 live</span> use that morning's Google Hotels prices for their dates (about 18 hotels rated 3.5+ out of 5: budget = one of the cheapest, mid-range = the middle price); the rest use typical off-peak estimates, and summer and holidays cost more. Tap a trip's hotel buttons for real prices on its dates.</li>
     ${gh ? `<li><a href="${gh}/edit/main/costs.toml">Change city costs</a> (GitHub login needed)</li>` : ""}
     <li>Prices change: tap <b>Check on Google Flights</b> to see today's price, set the bags filter, and book.</li>
     <li>🧳 = low-cost airline whose cheapest fare only allows a small under-seat bag.</li>

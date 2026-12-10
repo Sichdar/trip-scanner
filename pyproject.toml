@@ -3,5 +3,6 @@ name = "trip-scanning-tool"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "curl-cffi>=0.17",
     "flights>=0.11.1",
 ]

@@ -7,6 +7,11 @@ A web page for your phone with three lists sorted by price, refreshed every morn
 - **Week:** Saturday to Saturday or Sunday to Sunday, up to one change.
 
 All prices are for 2 adults, round trip, economy, without a cabin bag, for the next 6 months.
+A switch on the page shows them for **1 adult** instead (half the price for 2).
+
+Each trip also has a **whole trip** price: flights + nights × a room + airport transport + daily spending.
+Rooms use live Google Hotels prices for the trips shown first (about 170 a day, looked up by
+[`scanner/stays.py`](scanner/stays.py) after the flight scan), and the estimates in [`costs.toml`](costs.toml) for the rest.
 
 ## Using it
 
