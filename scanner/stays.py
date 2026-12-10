@@ -32,6 +32,7 @@ import statistics
 import sys
 import time
 import urllib.parse
+import urllib.request
 from pathlib import Path
 
 from curl_cffi import requests
@@ -62,22 +63,56 @@ def page_lines(page: str) -> list[str]:
     return [s.strip() for s in html.unescape(re.sub(r"<[^>]+>", "\n", body)).split("\n") if s.strip()]
 
 
+CURRENCY = {"€": "EUR", "$": "USD", "US$": "USD", "£": "GBP"}
+_rates: dict[str, float] = {}
+
+
+def to_eur(amount: float, cur: str) -> float | None:
+    """Google shows prices in the currency of the computer's country, whatever the link asks
+    for: euros on this PC, dollars on GitHub's US servers (found 10/12/2026). Other currencies
+    are turned into euros with the European Central Bank's rate of the day."""
+    if cur == "EUR":
+        return amount
+    if not _rates:
+        # Frankfurter republishes the ECB rates; the ECB itself is the backup (curl_cffi cannot
+        # resolve its name on this PC, so plain urllib, tested 10/12/2026)
+        try:
+            _rates.update(json.loads(urllib.request.urlopen(
+                "https://api.frankfurter.dev/v1/latest?symbols=USD,GBP", timeout=30).read())["rates"])
+        except Exception as e:
+            try:
+                xml = urllib.request.urlopen("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml",
+                                             timeout=30).read().decode()
+                _rates.update({c: float(r) for c, r in re.findall(r"currency='(\w+)' rate='([\d.]+)'", xml)})
+            except Exception as e2:
+                print(f"  no exchange rates: {type(e).__name__}, {type(e2).__name__} {str(e2)[:100]}", flush=True)
+                _rates["none"] = 0
+        if _rates.get("USD"):
+            print(f"  prices not in euros: converting, 1 EUR = {_rates['USD']} USD", flush=True)
+    return amount / _rates[cur] if _rates.get(cur) else None
+
+
 def parse(page: str) -> list[dict]:
     """Each hotel shows: name, '€123' (a night), '€245 total', '2 nights with taxes + fees',
     then its rating ('4.5') and kind ('4-star hotel'). The same price block repeats after
-    'View prices', which is skipped."""
+    'View prices', which is skipped. The night price is the total / nights, because outside
+    Europe the 'a night' price can leave out taxes. Prices come back in euros."""
     lines = page_lines(page)
-    money = re.compile(r"€([\d,]+)")
+    money = re.compile(r"(US\$|[€$£])\s?([\d,]+)")
     starts = [i for i in range(1, len(lines) - 2)
-              if money.fullmatch(lines[i]) and re.fullmatch(r"€[\d,]+ total", lines[i + 1])
+              if money.fullmatch(lines[i]) and re.fullmatch(r"(?:US\$|[€$£])\s?[\d,]+ total", lines[i + 1])
               and "night" in lines[i + 2] and lines[i - 1] != "View prices"]
     hotels = []
     for n, i in enumerate(starts):
         block = lines[i:starts[n + 1] if n + 1 < len(starts) else i + 60]
         rating = next((float(x) for x in block[2:15] if re.fullmatch(r"[1-5]\.\d", x)), None)
         stars = next((int(m.group(1)) for x in block if (m := re.fullmatch(r"(\d)-star (?:tourist )?(?:hotel|residence)", x))), None)
-        hotels.append({"name": lines[i - 1], "night": int(money.fullmatch(lines[i]).group(1).replace(",", "")),
-                       "rating": rating, "stars": stars})
+        sym, total = money.match(lines[i + 1]).groups()
+        nights = re.match(r"(\d+) nights?", lines[i + 2])
+        night = int(total.replace(",", "")) / int(nights.group(1)) if nights else int(money.fullmatch(lines[i]).group(2).replace(",", ""))
+        eur = to_eur(night, CURRENCY[sym])
+        if eur is not None:
+            hotels.append({"name": lines[i - 1], "night": round(eur), "rating": rating, "stars": stars})
     return hotels
 
 
@@ -107,8 +142,12 @@ def look_up(city: str, checkin: str, checkout: str) -> dict | None:
             if not _told:  # say once what Google sent instead of a hotel list
                 _told = True
                 lines = page_lines(page)
-                print(f"  no hotel list for {city}: {len(page)} bytes, {page.count('€')} €-signs, "
-                      f"{len(parse(page))} hotels parsed; first lines: {' | '.join(lines[:12])[:400]}", flush=True)
+                prices = [n for n, x in enumerate(lines) if re.search(r"\d", x) and re.search(r"[€$£]|EUR|USD", x)
+                          and "Under" not in x]
+                first = prices[0] if prices else 0
+                print(f"  no hotel list for {city}: {len(page)} bytes, {page.count('€')} €, {page.count('$')} $, "
+                      f"{len(parse(page))} hotels parsed; around the first price: "
+                      f"{' | '.join(lines[max(0, first - 3):first + 12])[:500]}", flush=True)
         except Exception as e:  # network hiccup or refusal
             print(f"  {city} {checkin}: {type(e).__name__} {str(e)[:100]}", flush=True)
         time.sleep(GAP * 4)
