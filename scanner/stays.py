@@ -142,6 +142,8 @@ def look_up(city: str, checkin: str, checkout: str) -> dict | None:
             if not _told:  # say once what Google sent instead of a hotel list
                 _told = True
                 lines = page_lines(page)
+                # the whole page's text, for the workflow to keep as a downloadable file
+                (ROOT / "stays-debug.txt").write_text("\n".join(lines), encoding="utf-8")
                 prices = [n for n, x in enumerate(lines) if re.search(r"\d", x) and re.search(r"[€$£]|EUR|USD", x)
                           and "Under" not in x]
                 first = prices[0] if prices else 0

@@ -42,6 +42,15 @@ jobs:
         continue-on-error: true        # flights still publish if hotels fail
         run: uv run --frozen python scanner/stays.py --minutes 12
 
+      - name: Keep the page Google sent when there was no hotel list (download from the run's page)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stays-debug
+          path: stays-debug.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Publish the page (gh-pages branch, one commit, no history)
         run: |
           mkdir site
