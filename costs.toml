@@ -10,6 +10,8 @@
 #   taxi        = airport -> centre, ONE way, the whole car (taxi or Uber)
 #   level       = food and drinks price level, Lisbon = 1.0 (1.5 = half again as dear)
 #   how         = short note shown on the page
+#   passport    = only where a Portuguese ID card is NOT enough: what you need to enter (shown with a
+#                 passport icon on the trip). Rules change: check before booking (Dec 2026, general knowledge)
 # A city missing here simply shows flight prices only.
 
 [Madrid]
@@ -83,6 +85,7 @@ bus = 15
 taxi = 100
 level = 1.55
 how = "Trains or buses from Stansted, Gatwick, Luton (€12–25) · Heathrow: Piccadilly line"
+passport = "Passport + UK ETA online before you fly (about £16)"
 
 [Rome]
 stay_budget = 85
@@ -163,6 +166,7 @@ bus = 7
 taxi = 35
 level = 1.35
 how = "Airlink 100 bus or tram"
+passport = "Passport + UK ETA online before you fly (about £16)"
 
 [Prague]
 stay_budget = 55
@@ -250,3 +254,24 @@ bus = 3
 taxi = 15
 level = 0.6
 how = "Bus 19 · taxi: agree the price first (riads in the medina: last part on foot)"
+passport = "Passport (no visa for up to 90 days)"
+
+# ---- Far away: week trips only (see [far] in settings.toml) ----
+
+[Tokyo]
+stay_budget = 95
+stay_mid = 170
+bus = 17
+taxi = 160
+level = 1.05
+how = "Narita: Keisei Skyliner or Narita Express · Haneda: Keikyu or monorail, about €4, taxi about €50"
+passport = "Passport (no visa for up to 90 days)"
+
+[Colombo]
+stay_budget = 45
+stay_mid = 95
+bus = 2
+taxi = 22
+level = 0.6
+how = "Airport express bus to Colombo · PickMe or Uber about €20"
+passport = "Passport + Sri Lanka ETA online before you fly"

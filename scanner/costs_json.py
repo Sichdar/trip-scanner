@@ -9,13 +9,14 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FIELDS = {"stay_budget", "stay_mid", "bus", "taxi", "level", "how"}
+FIELDS = {"stay_budget", "stay_mid", "bus", "taxi", "level", "how", "passport"}
 
 
 def main() -> int:
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs" / "costs.json"
     costs = tomllib.loads((ROOT / "costs.toml").read_text(encoding="utf-8"))
-    cities = tomllib.loads((ROOT / "settings.toml").read_text(encoding="utf-8"))["destinations"]
+    settings = tomllib.loads((ROOT / "settings.toml").read_text(encoding="utf-8"))
+    cities = settings["destinations"] | settings.get("far", {})
     clean = {}
     for city, c in costs.items():
         unknown = set(c) - FIELDS

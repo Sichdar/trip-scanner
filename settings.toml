@@ -53,3 +53,9 @@ Krakow = ["KRK"]
 Funchal = ["FNC"]
 "Ponta Delgada" = ["PDL"]
 Marrakech = ["RAK"]
+
+# Far away: only week trips (Saturday to Saturday or Sunday to Sunday, up to one change).
+# No direct flights from Lisbon, so weekends make no sense. Same format as above.
+[far]
+Tokyo = ["NRT", "HND"]
+Colombo = ["CMB"]

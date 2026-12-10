@@ -250,12 +250,15 @@ def main() -> int:
     args = ap.parse_args()
 
     cfg = tomllib.loads((ROOT / "settings.toml").read_text(encoding="utf-8"))
-    cities: dict[str, list[str]] = cfg["destinations"]
-    for codes in cities.values():
+    cities: dict[str, list[str]] = dict(cfg["destinations"])
+    far: dict[str, list[str]] = dict(cfg.get("far", {}))  # far away: week trips only
+    for codes in [*cities.values(), *far.values()]:
         for c in codes:
             airport(c)  # fail early on a typo
     if args.quick:
-        cities = dict(list(cities.items())[:3])
+        cities, far = dict(list(cities.items())[:3]), {}
+    every = cities | far
+    cities_for = {k: every if k == "week" else cities for k in PATTERNS}
 
     today = dt.date.today()
     start = today + dt.timedelta(days=1)
@@ -279,7 +282,7 @@ def main() -> int:
                 out_d, back_d = sat + dt.timedelta(days=o), sat + dt.timedelta(days=b)
                 if out_d < start or back_d > end:
                     continue
-                for city in cities:
+                for city in cities_for[kind]:
                     needed.add(("out", city, out_d.isoformat()))
                     needed.add(("back", city, back_d.isoformat()))
 
@@ -302,7 +305,7 @@ def main() -> int:
 
     todo = [k for k in sorted(needed, key=age_order)
             if ck(k) not in cache or dt.datetime.fromisoformat(cache[ck(k)]["t"]) < stale_after]
-    print(f"{len(cities)} cities, {len(saturdays)} weekends, {len(needed)} searches needed, "
+    print(f"{len(every)} cities ({len(far)} far, week only), {len(saturdays)} weekends, {len(needed)} searches needed, "
           f"{len(needed) - len(todo)} fresh in cache, {len(todo)} to do", flush=True)
     t0 = time.time()
     deadline = t0 + args.minutes * 60 if args.minutes else float("inf")
@@ -315,8 +318,8 @@ def main() -> int:
             raise OutOfTime
         direction, city, day = key
         if direction == "out":
-            return key, one_way(cfg["origin"], cities[city], day, cfg["adults"], cfg["currency"])
-        return key, one_way(cities[city], cfg["origin"], day, cfg["adults"], cfg["currency"])
+            return key, one_way(cfg["origin"], every[city], day, cfg["adults"], cfg["currency"])
+        return key, one_way(every[city], cfg["origin"], day, cfg["adults"], cfg["currency"])
 
     done = failed = 0
     for round_no in (1, 2):  # round 2 retries what failed, after a pause
@@ -382,7 +385,7 @@ def main() -> int:
 
     trips = {}
     for kind in PATTERNS:
-        lst = build_trips(kind, cfg, saturdays, cities, flights, start, end)
+        lst = build_trips(kind, cfg, saturdays, cities_for[kind], flights, start, end)
         for t in lst:
             was = previous.get((kind, t["city"], t["out"]["dep"][:10], t["back"]["dep"][:10]))
             if was is not None and was != t["total"]:
@@ -398,7 +401,7 @@ def main() -> int:
         "settings": {k: cfg[k] for k in ("origin", "adults", "months_ahead", "currency")}
         | {k: cfg.get(k, {}) for k in PATTERNS},
         "stats": {"searches": done, "needed": len(needed), "coverage": round(coverage, 3),
-                  "failed": failed, "seconds": secs, "cities": len(cities), "quick": args.quick},
+                  "failed": failed, "seconds": secs, "cities": len(every), "quick": args.quick},
         "trips": trips,
     }
     out = OUT_FILE if not args.quick else OUT_FILE.with_name("results-quick.json")
