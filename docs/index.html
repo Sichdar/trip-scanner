@@ -134,7 +134,7 @@
     color: #5a3d00; background: linear-gradient(135deg, #ffe58a, #e0a915); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
   .badge.gold { background: #fff2c4; color: #7a5300; }
   @media (prefers-color-scheme: dark) { .badge.gold { background: #3a2f0c; color: #ffd75e; } }
-  button.stars { border: 0; font-family: inherit; cursor: pointer; }
+  button.stars { border: 0; font-family: inherit; cursor: pointer; font-weight: 800; font-size: 13px; padding: 2px 9px; }
   /* switches row: adults + gold only */
   .switches { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; white-space: nowrap; }
   .seg { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
@@ -200,7 +200,7 @@
 
 <div class="sheet" id="goldSheet" hidden>
   <div class="sheet-box" role="dialog" aria-label="Gold ring">
-    <div class="sheet-head"><b>★ What the gold ring means</b><button class="x" data-close="goldSheet" aria-label="Close">✕</button></div>
+    <div class="sheet-head"><b>What the gold deals mean</b><button class="x" data-close="goldSheet" aria-label="Close">✕</button></div>
     <div class="st gold-ex" id="goldBody"></div>
   </div>
 </div>
@@ -338,7 +338,7 @@ const flightLink = t => t.link.replace(/for%20\d%20adults?/, encodeURIComponent(
 function card(t, i) {
   const badges = [];
   const deal = dealPct(t);
-  if (deal) badges.push(`<span class="badge gold">★ ${deal}% below the usual ${esc(t.city)} ${kindName(state.kind)}</span>`);
+  if (deal) badges.push(`<span class="badge gold">${deal}% below the usual ${esc(t.city)} ${kindName(state.kind)}</span>`);
   if (costs[t.city]?.passport) badges.push(`<span class="badge passb">${PASS}${esc(costs[t.city].passport)}</span>`);
   if (t.bag_extra) badges.push(`<span class="badge">🧳 cabin bag usually extra</span>`);
   if (t.checked && (Date.now() - new Date(t.checked + "T12:00:00")) / 864e5 > 1.5)
@@ -347,7 +347,7 @@ function card(t, i) {
   if (t.was != null) badges.push(t.was > t.total
     ? `<span class="badge down">↓ ${money(fl(t.was - t.total))} cheaper than yesterday</span>`
     : `<span class="badge up">↑ was ${money(fl(t.was))}</span>`);
-  return `<div class="card ${deal ? "deal" : ""}">${deal ? `<button class="stars" data-gold="${i}" aria-label="Good value: what does this mean?">★</button>` : ""}
+  return `<div class="card ${deal ? "deal" : ""}">${deal ? `<button class="stars" data-gold="${i}" aria-label="Good deal, ${deal}% below usual: what does this mean?">−${deal}%</button>` : ""}
     <div class="top"><div class="city">${esc(t.city)}${passIcon(t.city)}</div>
       <div><div class="price">${money(fl(t.total))}</div>${state.adults > 1 ? `<div class="pp">${money(t.pp)} each</div>` : `<div class="pp">for 1</div>`}
       <div class="pp ${state.sort === "day" ? "hi" : ""}">${money(fl(perDay(t)))}/day</div></div></div>
@@ -362,10 +362,10 @@ function card(t, i) {
 function goldExplain(t) {
   const u = t ? usual[state.kind]?.[t.city] : null;  // t is null when opened from the ⓘ button
   const kn = kindName(state.kind);
-  return `<p>A gold ring and ★ mark a <b>good-value trip</b>: its flights cost at least ${Math.round((1 - DEAL) * 100)}% less a day than usual for that city and trip type.</p>
-    ${t && u ? `<p><b>This one:</b> ${esc(t.city)} ${kn} flights usually cost about <b>${money(fl(u))} a day</b> ${forPeople()}. This trip costs <b>${money(fl(perDay(t)))} a day</b>, ${dealPct(t)}% less.</p>` : ""}
+  return `<p>A gold ring and a gold tag like <b>−53%</b> mark a <b>good deal</b>: its flights cost at least ${Math.round((1 - DEAL) * 100)}% less a day than usual for that city and trip type.</p>
+    ${t && u ? `<p><b>This one:</b> ${esc(t.city)} ${kn} flights usually cost about <b>${money(fl(u))} a day</b> ${forPeople()}. This trip costs <b>${money(fl(perDay(t)))} a day</b>: <b>−${dealPct(t)}%</b>.</p>` : ""}
     <p>“Usual” is the middle price of all the ${kn} trips to that city in the list (a city needs 5 or more trips to compare). So a cheap Paris weekend can get a gold ring, not only cities that are always cheap.</p>
-    <p>It looks at flights only, not the hotel. Turn on <b>★ Gold only</b> at the top to see just these trips.</p>`;
+    <p>It looks at flights only, not the hotel. Turn on <b>Gold deals only</b> at the top to see just these trips.</p>`;
 }
 
 function wholeHtml(t) {
@@ -453,7 +453,7 @@ function switches() {
       <button data-adults="1" class="${state.adults === 1 ? "on" : ""}" aria-pressed="${state.adults === 1}">1 adult</button>
       <button data-adults="2" class="${state.adults === 2 ? "on" : ""}" aria-pressed="${state.adults === 2}">2 adults</button>
     </div>` + (state.kind === "costs" ? "" :
-    `<button class="tog ${state.dealsOnly ? "on" : ""}" data-f="dealsOnly" role="switch" aria-checked="${state.dealsOnly}">★ Gold only<span class="knob"></span></button>
+    `<button class="tog ${state.dealsOnly ? "on" : ""}" data-f="dealsOnly" role="switch" aria-checked="${state.dealsOnly}">Gold deals only<span class="knob"></span></button>
      <button class="info" id="goldInfo" aria-label="What is gold? ${goldCount} trips here">ⓘ</button>`);
   const sub = document.getElementById("sub");
   if (data.generated) sub.textContent = `Prices for ${people()}, round trip · updated ${when(data.generated)} · ${data.stats.cities} cities`;
@@ -656,7 +656,7 @@ async function load() {
     <li>Prices come from Google Flights, economy, without a cabin bag. The scan prices 2 adults; with <b>1 adult</b> the page shows half (one seat at the same fare). Each trip pairs the cheapest flight out with the cheapest flight back, so they may be two separate tickets.</li>
     <li><b>Sort</b>: <b>Flights only</b> = just the plane tickets; <b>Whole trip</b> = flights + place to stay + airport transport + spending. <b>total €</b> = the price of the whole trip; <b>€/day</b> = that price divided by the days of the trip (so a cheap week can beat a weekend).</li>
     <li><b>1 per city</b> = only the cheapest trip of each city. <b>No 🧳 bag-fee airlines</b> = hides Ryanair, easyJet, Wizz and others whose cheapest fare only allows a small under-seat bag.</li>
-    <li><b>★ Gold ring = good value:</b> the flights cost a day at least ${Math.round((1 - DEAL) * 100)}% less than usual for that city and trip type (usual = the middle price of all its trips in the list). It compares like with like, so a cheap Paris weekend can get one, not just cities that are always cheap.</li>
+    <li><b>Gold ring and −X% tag = good deal:</b> the tag says how much cheaper than usual; the flights cost a day at least ${Math.round((1 - DEAL) * 100)}% less than usual for that city and trip type (usual = the middle price of all its trips in the list). It compares like with like, so a cheap Paris weekend can get one, not just cities that are always cheap.</li>
     <li><b>Whole trip</b> adds estimated costs to the flights: nights × a room, airport bus or train both ways, and spending a day (set in 💶 Costs; the two travel days count as half days). Trips marked <span class="live">🏨 live</span> use that morning's Google Hotels prices for their dates (about 18 hotels rated 3.5+ out of 5: budget = one of the cheapest, mid-range = the middle price); the rest use typical off-peak estimates, and summer and holidays cost more. Tap a trip's hotel buttons for real prices on its dates.</li>
     ${gh ? `<li><a href="${gh}/edit/main/costs.toml">Change city costs</a> (GitHub login needed)</li>` : ""}
     <li>Prices change: tap <b>Check on Google Flights</b> to see today's price, set the bags filter, and book.</li>
