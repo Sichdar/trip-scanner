@@ -126,6 +126,12 @@
   .cgrid .m { color: var(--muted); }
   .how { color: var(--muted); font-size: 13px; margin-top: 6px; }
   .lvl { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--line); color: var(--muted); font-weight: 400; }
+  /* good-value trips: gold ring + stars */
+  .card.deal { position: relative; box-shadow: 0 0 0 2px #d4a017, 0 0 14px rgba(212,160,23,.35); }
+  .stars { position: absolute; top: -10px; right: 12px; padding: 1px 8px; border-radius: 999px; font-size: 13px;
+    letter-spacing: 1px; color: #5a3d00; background: linear-gradient(135deg, #ffe58a, #e0a915); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  .badge.gold { background: #fff2c4; color: #7a5300; }
+  @media (prefers-color-scheme: dark) { .badge.gold { background: #3a2f0c; color: #ffd75e; } }
 </style>
 </head>
 <body>
@@ -176,10 +182,12 @@ const store = {  // settings remembered on this phone
 };
 const prefs = store.get("trip-prefs", {});
 const SORTS = { total: "flights, total", day: "flights, a day", trip: "whole trip, total", tripday: "whole trip, a day" };
+const DEAL = 0.65;  // gold ring: flights a day at most 65% of the usual for that city and trip type
 const state = { kind: "weekend", perCity: prefs.perCity ?? true, noBagExtra: prefs.noBagExtra ?? false,
+  dealsOnly: prefs.dealsOnly ?? false,
   sort: SORTS[prefs.sort] ? prefs.sort : "total", stay: prefs.stay === "mid" ? "mid" : "budget",
   spend: Number.isFinite(prefs.spend) ? prefs.spend : 70, month: "all", shown: 40 };
-const savePrefs = () => store.set("trip-prefs", { perCity: state.perCity, noBagExtra: state.noBagExtra,
+const savePrefs = () => store.set("trip-prefs", { perCity: state.perCity, noBagExtra: state.noBagExtra, dealsOnly: state.dealsOnly,
   sort: state.sort, stay: state.stay, spend: state.spend });
 let data = null, status = null, run = null, pollTimer = null, costs = {};
 
@@ -191,6 +199,26 @@ const money = n => (data?.settings.currency === "EUR" || !data ? "€" : "") + M
 const when = iso => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const clock = iso => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 const perDay = t => t.total / t.days;
+
+// usual price = median flights-a-day per city and trip type (needs 5+ trips to compare)
+let usual = {};
+function computeUsual() {
+  usual = {};
+  for (const [kind, list] of Object.entries(data.trips)) {
+    const by = {};
+    for (const t of list) (by[t.city] ||= []).push(perDay(t));
+    usual[kind] = {};
+    for (const [city, v] of Object.entries(by)) if (v.length >= 5) {
+      v.sort((a, b) => a - b);
+      const m = v.length >> 1;
+      usual[kind][city] = v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+    }
+  }
+}
+const dealPct = (t, kind = state.kind) => {
+  const u = usual[kind]?.[t.city];
+  return u && perDay(t) <= DEAL * u ? Math.round((1 - perDay(t) / u) * 100) : 0;
+};
 
 // Whole trip = flights + nights × room + airport transport both ways + spending.
 // Spending counts the two travel days as half days, so it is nights × daily amount.
@@ -254,6 +282,8 @@ function legHtml(icon, f) {
 
 function card(t) {
   const badges = [];
+  const deal = dealPct(t);
+  if (deal) badges.push(`<span class="badge gold">★★ ${deal}% below the usual ${esc(t.city)} ${state.kind === "week" ? "week" : state.kind === "weekend" ? "weekend" : "long weekend"}</span>`);
   if (t.bag_extra) badges.push(`<span class="badge">🧳 cabin bag usually extra</span>`);
   if (t.checked && (Date.now() - new Date(t.checked + "T12:00:00")) / 864e5 > 1.5)
     badges.push(`<span class="badge up">price checked ${dayLabel(t.checked)}</span>`);
@@ -261,7 +291,7 @@ function card(t) {
   if (t.was != null) badges.push(t.was > t.total
     ? `<span class="badge down">↓ ${money(t.was - t.total)} cheaper than yesterday</span>`
     : `<span class="badge up">↑ was ${money(t.was)}</span>`);
-  return `<div class="card">
+  return `<div class="card ${deal ? "deal" : ""}">${deal ? `<span class="stars" aria-label="good value">★★</span>` : ""}
     <div class="top"><div class="city">${esc(t.city)}</div>
       <div><div class="price">${money(t.total)}</div><div class="pp">${money(t.pp)} each</div>
       <div class="pp ${state.sort === "day" ? "hi" : ""}">${money(perDay(t))} a day</div></div></div>
@@ -339,6 +369,7 @@ function costsView() {
 function filtered() {
   let list = [...(data.trips[state.kind] || [])];
   if (state.noBagExtra) list = list.filter(t => !t.bag_extra);
+  if (state.dealsOnly) list = list.filter(t => dealPct(t));
   if (state.month !== "all") list = list.filter(t => t.out.dep.slice(0, 7) === state.month);
   list.sort((a, b) => sortKey(a) - sortKey(b) || a.total - b.total);
   if (state.perCity) { const seen = new Set(); list = list.filter(t => !seen.has(t.city) && seen.add(t.city)); }
@@ -356,6 +387,7 @@ function render() {
   }
   document.getElementById("rule").textContent = rule();
   const f = [
+    ["dealsOnly", "★★ Good value only"],
     ["perCity", "Cheapest per city"],
     ["noBagExtra", "Hide cabin-bag-extra airlines"],
   ];
@@ -515,6 +547,7 @@ async function load() {
   }
   try { status = await getJson("status.json"); } catch (e) { status = null; }
   try { costs = (await getJson("costs.json")).cities || {}; } catch (e) { costs = {}; }
+  computeUsual();
   const hours = (Date.now() - new Date(data.generated)) / 36e5;
   const st = data.stats;
   document.getElementById("sub").textContent =
@@ -534,6 +567,7 @@ async function load() {
   document.getElementById("foot").innerHTML = `<ul>
     <li>Prices come from Google Flights, for ${data.settings.adults} people, economy, without a cabin bag. Each trip pairs the cheapest flight out with the cheapest flight back, so they may be two separate tickets.</li>
     <li>“A day” is the total price for both of you divided by the number of days of the trip.</li>
+    <li><b>★★ Gold ring = good value:</b> the flights cost a day at least ${Math.round((1 - DEAL) * 100)}% less than usual for that city and trip type (usual = the middle price of all its trips in the list). It compares like with like, so a cheap Paris weekend can get one, not just cities that are always cheap.</li>
     <li><b>Whole trip</b> adds estimated costs to the flights: nights × a room for ${data.settings.adults}, airport bus or train both ways, and spending a day (set in 💶 Costs; the two travel days count as half days). These are typical off-peak prices, not live ones: summer and holidays cost more. Tap a trip's hotel buttons for real prices on its dates.</li>
     ${gh ? `<li><a href="${gh}/edit/main/costs.toml">Change city costs</a> (GitHub login needed)</li>` : ""}
     <li>Prices change: tap <b>Check on Google Flights</b> to see today's price, set the bags filter, and book.</li>
