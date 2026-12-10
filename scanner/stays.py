@@ -93,12 +93,22 @@ def summary(hotels: list[dict]) -> dict | None:
     return {"n": len(p), "low": p[1], "mid": round(statistics.median(p)), "p": p}
 
 
+_told = False
+
+
 def look_up(city: str, checkin: str, checkout: str) -> dict | None:
+    global _told
     for attempt in range(2):
         try:
-            s = summary(parse(fetch(city, checkin, checkout)))
+            page = fetch(city, checkin, checkout)
+            s = summary(parse(page))
             if s:
                 return s
+            if not _told:  # say once what Google sent instead of a hotel list
+                _told = True
+                lines = page_lines(page)
+                print(f"  no hotel list for {city}: {len(page)} bytes, {page.count('€')} €-signs, "
+                      f"{len(parse(page))} hotels parsed; first lines: {' | '.join(lines[:12])[:400]}", flush=True)
         except Exception as e:  # network hiccup or refusal
             print(f"  {city} {checkin}: {type(e).__name__} {str(e)[:100]}", flush=True)
         time.sleep(GAP * 4)
