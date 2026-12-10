@@ -1,0 +1,252 @@
+# Costs at each city, used by the page for the "whole trip" price.
+# Edit on GitHub (pencil icon), then "Commit changes": the page updates in about a minute.
+# These are ESTIMATES (typical off-peak prices, Dec 2026), not live prices:
+# summer, holidays and big events can cost much more. Use the hotel buttons for real prices.
+#
+#   stay_budget = a night, room for 2: clean 2-3 star hotel or private room, central-ish
+#   stay_mid    = a night, room for 2: comfortable 3-4 star hotel or whole flat, central
+#   bus         = airport -> centre, ONE way, ONE person, public transport (bus/metro/train)
+#                 leave it out if there is no handy public transport: the taxi is used instead
+#   taxi        = airport -> centre, ONE way, the whole car (taxi or Uber)
+#   level       = food and drinks price level, Lisbon = 1.0 (1.5 = half again as dear)
+#   how         = short note shown on the page
+# A city missing here simply shows flight prices only.
+
+[Madrid]
+stay_budget = 75
+stay_mid = 130
+bus = 5
+taxi = 33
+level = 1.05
+how = "Metro line 8 (with €3 airport fee) or Exprés bus · taxi fixed fare"
+
+[Barcelona]
+stay_budget = 90
+stay_mid = 155
+bus = 7
+taxi = 40
+level = 1.15
+how = "Aerobús to Plaça Catalunya"
+
+[Seville]
+stay_budget = 65
+stay_mid = 115
+bus = 4.5
+taxi = 27
+level = 0.95
+how = "EA airport bus · taxi fixed fare"
+
+[Valencia]
+stay_budget = 65
+stay_mid = 110
+bus = 5
+taxi = 25
+level = 0.95
+how = "Metro lines 3/5"
+
+[Malaga]
+stay_budget = 70
+stay_mid = 120
+bus = 2
+taxi = 25
+level = 1.0
+how = "C1 train to Málaga Centro"
+
+[Palma]
+stay_budget = 80
+stay_mid = 140
+bus = 5
+taxi = 25
+level = 1.15
+how = "A1 airport bus"
+
+[Bilbao]
+stay_budget = 75
+stay_mid = 125
+bus = 3
+taxi = 30
+level = 1.1
+how = "Bizkaibus A3247"
+
+[Paris]
+stay_budget = 105
+stay_mid = 185
+bus = 13
+taxi = 60
+level = 1.45
+how = "RER B from CDG / Orlyval from ORY · Beauvais: shuttle about €17 · taxi fixed fare"
+
+[London]
+stay_budget = 115
+stay_mid = 195
+bus = 15
+taxi = 100
+level = 1.55
+how = "Trains or buses from Stansted, Gatwick, Luton (€12–25) · Heathrow: Piccadilly line"
+
+[Rome]
+stay_budget = 85
+stay_mid = 150
+bus = 7
+taxi = 55
+level = 1.2
+how = "Airport buses (Leonardo Express train €14) · taxi fixed fare from Fiumicino"
+
+[Milan]
+stay_budget = 90
+stay_mid = 160
+bus = 11
+taxi = 100
+level = 1.3
+how = "Airport buses or Malpensa Express · Linate: metro M4 €2.50, taxi about €25"
+
+[Venice]
+stay_budget = 110
+stay_mid = 200
+bus = 10
+taxi = 45
+level = 1.4
+how = "Aerobus to Piazzale Roma (Treviso: bus €12) · taxi to Piazzale Roma; water taxi far dearer"
+
+[Naples]
+stay_budget = 65
+stay_mid = 115
+bus = 5
+taxi = 25
+level = 0.95
+how = "Alibus · taxi fixed fare"
+
+[Berlin]
+stay_budget = 75
+stay_mid = 130
+bus = 5
+taxi = 60
+level = 1.25
+how = "Train FEX/S-Bahn, ABC ticket"
+
+[Munich]
+stay_budget = 95
+stay_mid = 160
+bus = 14
+taxi = 85
+level = 1.4
+how = "S-Bahn S1/S8"
+
+[Amsterdam]
+stay_budget = 120
+stay_mid = 200
+bus = 6.5
+taxi = 50
+level = 1.5
+how = "Train to Amsterdam Centraal"
+
+[Brussels]
+stay_budget = 80
+stay_mid = 135
+bus = 11
+taxi = 50
+level = 1.3
+how = "Train from Zaventem · Charleroi: shuttle bus about €17, taxi €100+"
+
+[Dublin]
+stay_budget = 120
+stay_mid = 200
+bus = 8
+taxi = 35
+level = 1.55
+how = "Airport express buses"
+
+[Edinburgh]
+stay_budget = 100
+stay_mid = 170
+bus = 7
+taxi = 35
+level = 1.35
+how = "Airlink 100 bus or tram"
+
+[Prague]
+stay_budget = 55
+stay_mid = 100
+bus = 2
+taxi = 28
+level = 0.9
+how = "Bus 119 + metro A (Airport Express bus €6)"
+
+[Budapest]
+stay_budget = 50
+stay_mid = 95
+bus = 6
+taxi = 35
+level = 0.85
+how = "100E airport bus"
+
+[Vienna]
+stay_budget = 80
+stay_mid = 135
+bus = 4.5
+taxi = 40
+level = 1.3
+how = "S7 train (City Airport Train €15) · taxi fixed fare"
+
+[Copenhagen]
+stay_budget = 120
+stay_mid = 200
+bus = 5
+taxi = 40
+level = 1.75
+how = "Metro M2"
+
+[Athens]
+stay_budget = 60
+stay_mid = 110
+bus = 9
+taxi = 40
+level = 0.95
+how = "Metro line 3 (X95 bus €5.50) · taxi fixed fare, more at night"
+
+[Nice]
+stay_budget = 85
+stay_mid = 150
+bus = 2
+taxi = 32
+level = 1.35
+how = "Tram line 2"
+
+[Geneva]
+stay_budget = 140
+stay_mid = 230
+bus = 2
+taxi = 42
+level = 2.0
+how = "Free transport ticket from the arrivals hall; about €3 back to the airport"
+
+[Krakow]
+stay_budget = 45
+stay_mid = 85
+bus = 3
+taxi = 22
+level = 0.75
+how = "Train to Kraków Główny"
+
+[Funchal]
+stay_budget = 60
+stay_mid = 110
+bus = 5
+taxi = 32
+level = 0.95
+how = "Aerobus"
+
+["Ponta Delgada"]
+stay_budget = 60
+stay_mid = 105
+taxi = 12
+level = 0.95
+how = "No handy airport bus: taxi, about 10 minutes"
+
+[Marrakech]
+stay_budget = 40
+stay_mid = 90
+bus = 3
+taxi = 15
+level = 0.6
+how = "Bus 19 · taxi: agree the price first (riads in the medina: last part on foot)"

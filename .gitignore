@@ -5,6 +5,7 @@ scratch/
 docs/results*.json
 docs/cache*
 docs/status.json
+docs/costs.json
 *.pdf
 project-log*.md
 change-log.md

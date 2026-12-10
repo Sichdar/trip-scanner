@@ -44,6 +44,8 @@ jobs:
           # newest page from main, in case it changed while this scan was running
           git fetch -q --depth=1 origin main
           git show FETCH_HEAD:docs/index.html > site/index.html
+          git show FETCH_HEAD:costs.toml > costs.toml
+          python3 scanner/costs_json.py site/costs.json
           touch site/.nojekyll
           cd site
           git init -q -b gh-pages

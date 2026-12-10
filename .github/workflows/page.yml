@@ -1,11 +1,11 @@
 name: Publish page only
 
-# A change to the page alone goes live in a minute, without a new
+# A change to the page or costs.toml alone goes live in a minute, without a new
 # 80-minute scan (which would also use up Google's patience).
 on:
   push:
     branches: [main]
-    paths: [docs/index.html]
+    paths: [docs/index.html, costs.toml]
   workflow_dispatch:
 
 permissions:
@@ -28,6 +28,7 @@ jobs:
           mkdir site
           git archive origin/gh-pages | tar -x -C site
           cp docs/index.html site/index.html
+          python3 scanner/costs_json.py site/costs.json
           touch site/.nojekyll
           cd site
           git init -q -b gh-pages
