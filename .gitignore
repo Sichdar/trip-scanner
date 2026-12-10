@@ -3,6 +3,7 @@ __pycache__/
 scratch/
 .claude/
 docs/results*.json
+docs/cache*
 *.pdf
 project-log*.md
 change-log.md

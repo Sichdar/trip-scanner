@@ -124,6 +124,8 @@ function legHtml(icon, f) {
 function card(t) {
   const badges = [];
   if (t.bag_extra) badges.push(`<span class="badge">🧳 cabin bag usually extra</span>`);
+  if (t.checked && (Date.now() - new Date(t.checked + "T12:00:00")) / 864e5 > 1.5)
+    badges.push(`<span class="badge up">price checked ${dayLabel(t.checked)}</span>`);
   if (t.out.self_transfer || t.back.self_transfer) badges.push(`<span class="badge">self-transfer</span>`);
   if (t.was != null) badges.push(t.was > t.total
     ? `<span class="badge down">↓ ${money(t.was - t.total)} cheaper than yesterday</span>`
@@ -204,7 +206,7 @@ async function load() {
     <li>Prices change: tap <b>Check on Google Flights</b> to see today's price, set the bags filter, and book.</li>
     <li>🧳 = low-cost airline whose cheapest fare only allows a small under-seat bag.</li>
     ${gh ? `<li><a href="${gh}/edit/main/settings.toml">Change cities or times</a> · <a href="${gh}/actions/workflows/scan.yml">Run a scan now</a> (GitHub login needed)</li>` : ""}
-    <li>Last scan: ${st.searches} searches in ${Math.round(st.seconds / 60)} min, ${st.failed} failed.</li>
+    <li>Last scan: ${st.searches} searches in ${Math.round(st.seconds / 60)} min, ${st.failed} failed. Each day refreshes the oldest prices first, so the whole list is renewed every 2–3 days.</li>
   </ul>`;
   render();
 }

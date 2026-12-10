@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures as cf
+import gzip
 import datetime as dt
 import json
 import logging
@@ -38,6 +39,7 @@ from fli.search import SearchFlights  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_FILE = ROOT / "docs" / "results.json"
+CACHE_FILE = ROOT / "docs" / "cache.json.gz"
 WORKERS = 3
 ATTEMPTS = 4
 MIN_INTERVAL = 0.35  # seconds between searches, all threads together (~3 a second)
@@ -242,6 +244,8 @@ def build_trips(kind, cfg, saturdays, cities, flights, start, end):
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true", help="3 cities, 3 weekends")
+    ap.add_argument("--minutes", type=float, default=0,
+                    help="stop starting new searches after this many minutes (0 = no limit)")
     args = ap.parse_args()
 
     cfg = tomllib.loads((ROOT / "settings.toml").read_text(encoding="utf-8"))
@@ -278,21 +282,45 @@ def main() -> int:
                     needed.add(("out", city, out_d.isoformat()))
                     needed.add(("back", city, back_d.isoformat()))
 
-    print(f"{len(cities)} cities, {len(saturdays)} weekends, {len(needed)} searches", flush=True)
+    # Searches already done on earlier runs (key -> fetched time + flights).
+    # A GitHub run is slowed down by Google after ~750 searches (10/12/2026:
+    # 2,250 of 6,900 in 2 hours), so each run refreshes the oldest searches
+    # for up to --minutes and reuses the rest from this cache.
+    cache: dict[str, dict] = {}
+    if CACHE_FILE.exists() and not args.quick:
+        try:
+            cache = json.loads(gzip.decompress(CACHE_FILE.read_bytes()))
+        except Exception as e:
+            print(f"Cache unreadable, starting empty: {e}")
+    ck = lambda k: "|".join(k)  # noqa: E731
+    stale_after = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=20)
+
+    def age_order(k):
+        c = cache.get(ck(k))
+        return (c["t"] if c else "", k[2], k[1], k[0])  # missing first, then oldest, then nearest date
+
+    todo = [k for k in sorted(needed, key=age_order)
+            if ck(k) not in cache or dt.datetime.fromisoformat(cache[ck(k)]["t"]) < stale_after]
+    print(f"{len(cities)} cities, {len(saturdays)} weekends, {len(needed)} searches needed, "
+          f"{len(needed) - len(todo)} fresh in cache, {len(todo)} to do", flush=True)
     t0 = time.time()
-    flights: dict[tuple[str, str, str], list[dict]] = {}
-    failed = 0
+    deadline = t0 + args.minutes * 60 if args.minutes else float("inf")
+
+    class OutOfTime(Exception):
+        pass
 
     def run(key):
+        if time.time() > deadline:
+            raise OutOfTime
         direction, city, day = key
         if direction == "out":
             return key, one_way(cfg["origin"], cities[city], day, cfg["adults"], cfg["currency"])
         return key, one_way(cities[city], cfg["origin"], day, cfg["adults"], cfg["currency"])
 
-    todo = sorted(needed, key=lambda k: (k[2], k[1], k[0]))
+    done = failed = 0
     for round_no in (1, 2):  # round 2 retries what failed, after a pause
         if round_no == 2:
-            if not todo:
+            if not todo or time.time() + 180 > deadline:
                 break
             print(f"Retrying {len(todo)} failed searches after a 2-minute pause", flush=True)
             time.sleep(120)
@@ -302,22 +330,36 @@ def main() -> int:
             for i, fut in enumerate(cf.as_completed(futures), 1):
                 try:
                     key, res = fut.result()
-                    flights[key] = res
+                    cache[ck(key)] = {"t": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),
+                                      "f": res}
+                    done += 1
+                except OutOfTime:
+                    pass
                 except Exception as e:
                     failed_keys.append(futures[fut])
                     if len(failed_keys) <= 3:
                         print(f"  search failed: {type(e).__name__}: {str(e)[:150]}", flush=True)
                 if i % 250 == 0:
-                    print(f"  {i}/{len(todo)} done, {len(failed_keys)} failed, "
+                    print(f"  {i}/{len(todo)} tried, {done} done, {len(failed_keys)} failed, "
                           f"{time.time() - t0:.0f} s", flush=True)
         todo = failed_keys
     failed = len(todo)
-
     secs = round(time.time() - t0)
-    print(f"Searches: {len(needed)}, failed {failed}, {secs} s")
-    if needed and failed / len(needed) > 0.5:
-        print("More than half the searches failed: keeping the previous results.")
-        return 1
+
+    # keep only what is still needed, so the cache doesn't grow forever
+    cache = {k: v for k, v in cache.items() if tuple(k.split("|")) in needed}
+    if not args.quick:
+        CACHE_FILE.parent.mkdir(exist_ok=True)
+        CACHE_FILE.write_bytes(gzip.compress(json.dumps(cache, separators=(",", ":")).encode()))
+    flights = {tuple(k.split("|")): v["f"] for k, v in cache.items()} if not args.quick else {}
+    fetched = {tuple(k.split("|")): v["t"] for k, v in cache.items()}
+    coverage = len(cache) / len(needed) if needed else 0
+    print(f"Searches done {done}, failed {failed}, {secs} s; cache covers {coverage:.0%}")
+    if args.quick:  # quick test: use this run's results only
+        flights = {tuple(k.split("|")): v["f"] for k, v in cache.items()}
+    elif coverage < 0.9 and OUT_FILE.exists():
+        print("Less than 90% of searches available yet: keeping the previous page results.")
+        return 0
 
     previous = {}
     if OUT_FILE.exists() and not args.quick:
@@ -336,6 +378,8 @@ def main() -> int:
             was = previous.get((kind, t["city"], t["out"]["dep"][:10], t["back"]["dep"][:10]))
             if was is not None and was != t["total"]:
                 t["was"] = was
+            t["checked"] = min(fetched.get(("out", t["city"], t["out"]["dep"][:10]), ""),
+                               fetched.get(("back", t["city"], t["back"]["dep"][:10]), ""))[:10]
         trips[kind] = lst
         print(f"{kind}: {len(lst)} trips, cheapest "
               + (f"{lst[0]['city']} {lst[0]['total']} {cfg['currency']}" if lst else "none"))
@@ -344,8 +388,8 @@ def main() -> int:
         "generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),
         "settings": {k: cfg[k] for k in ("origin", "adults", "months_ahead", "currency")}
         | {k: cfg.get(k, {}) for k in PATTERNS},
-        "stats": {"searches": len(needed), "failed": failed, "seconds": secs,
-                  "cities": len(cities), "quick": args.quick},
+        "stats": {"searches": done, "needed": len(needed), "coverage": round(coverage, 3),
+                  "failed": failed, "seconds": secs, "cities": len(cities), "quick": args.quick},
         "trips": trips,
     }
     out = OUT_FILE if not args.quick else OUT_FILE.with_name("results-quick.json")
