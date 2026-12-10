@@ -38,8 +38,9 @@ from fli.search import SearchFlights  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_FILE = ROOT / "docs" / "results.json"
-WORKERS = 4
-ATTEMPTS = 3
+WORKERS = 3
+ATTEMPTS = 4
+MIN_INTERVAL = 0.35  # seconds between searches, all threads together (~3 a second)
 KEEP_PER_TYPE = 400
 
 # Airlines whose cheapest fare usually allows only a small under-seat bag,
@@ -116,13 +117,46 @@ def one_way(origin: list[str], dest: list[str], date: str, adults: int, currency
     )
     last = None
     for attempt in range(ATTEMPTS):
+        pace()
         try:
             res = searcher().search(f, currency=currency, language="en", country="PT") or []
+            calm_down()
             return [s for s in (simplify(r) for r in res) if s]
-        except Exception as e:  # network hiccup or Google refusal: back off and retry
+        except Exception as e:  # Google refusal or network hiccup: everyone pauses, then retry
             last = e
-            time.sleep(2 * (attempt + 1))
+            refused()
     raise last  # type: ignore[misc]
+
+
+# Pacing shared by all threads. Test on 10/12/2026: ~8 searches a second was
+# refused after ~800 searches ("no ds:1 payload" = blocked page) and then only
+# let through slowly. So keep a steady pace and pause everyone after a refusal.
+_pace_lock = threading.Lock()
+_next_slot = 0.0
+_pause = 0.0  # current pause after a refusal, seconds
+
+
+def pace() -> None:
+    global _next_slot
+    with _pace_lock:
+        now = time.monotonic()
+        wait = max(0.0, _next_slot - now)
+        _next_slot = max(now, _next_slot) + MIN_INTERVAL
+    if wait:
+        time.sleep(wait)
+
+
+def refused() -> None:
+    global _next_slot, _pause
+    with _pace_lock:
+        _pause = min(max(_pause * 2, 20.0), 300.0)
+        _next_slot = max(_next_slot, time.monotonic() + _pause)
+
+
+def calm_down() -> None:
+    global _pause
+    with _pace_lock:
+        _pause = max(0.0, _pause * 0.9 - 1)
 
 
 def gf_link(origin, city, codes, out, back, max_stops, adults, currency) -> str:
@@ -255,18 +289,29 @@ def main() -> int:
             return key, one_way(cfg["origin"], cities[city], day, cfg["adults"], cfg["currency"])
         return key, one_way(cities[city], cfg["origin"], day, cfg["adults"], cfg["currency"])
 
-    with cf.ThreadPoolExecutor(WORKERS) as pool:
-        futures = [pool.submit(run, k) for k in sorted(needed, key=lambda k: (k[2], k[1], k[0]))]
-        for i, fut in enumerate(cf.as_completed(futures), 1):
-            try:
-                key, res = fut.result()
-                flights[key] = res
-            except Exception as e:
-                failed += 1
-                if failed <= 5:
-                    print(f"  search failed: {type(e).__name__}: {str(e)[:200]}", flush=True)
-            if i % 250 == 0:
-                print(f"  {i}/{len(needed)} done, {failed} failed, {time.time() - t0:.0f} s", flush=True)
+    todo = sorted(needed, key=lambda k: (k[2], k[1], k[0]))
+    for round_no in (1, 2):  # round 2 retries what failed, after a pause
+        if round_no == 2:
+            if not todo:
+                break
+            print(f"Retrying {len(todo)} failed searches after a 2-minute pause", flush=True)
+            time.sleep(120)
+        failed_keys = []
+        with cf.ThreadPoolExecutor(WORKERS) as pool:
+            futures = {pool.submit(run, k): k for k in todo}
+            for i, fut in enumerate(cf.as_completed(futures), 1):
+                try:
+                    key, res = fut.result()
+                    flights[key] = res
+                except Exception as e:
+                    failed_keys.append(futures[fut])
+                    if len(failed_keys) <= 3:
+                        print(f"  search failed: {type(e).__name__}: {str(e)[:150]}", flush=True)
+                if i % 250 == 0:
+                    print(f"  {i}/{len(todo)} done, {len(failed_keys)} failed, "
+                          f"{time.time() - t0:.0f} s", flush=True)
+        todo = failed_keys
+    failed = len(todo)
 
     secs = round(time.time() - t0)
     print(f"Searches: {len(needed)}, failed {failed}, {secs} s")
