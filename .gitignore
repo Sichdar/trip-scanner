@@ -4,6 +4,7 @@ scratch/
 .claude/
 docs/results*.json
 docs/cache*
+docs/status.json
 *.pdf
 project-log*.md
 change-log.md

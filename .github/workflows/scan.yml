@@ -3,10 +3,14 @@ name: Scan flights
 on:
   schedule:
     - cron: "15 5 * * *"        # every day at 05:15 UTC (05:15 Lisbon in winter, 06:15 in summer)
-  workflow_dispatch:             # "Run workflow" button on GitHub
+  workflow_dispatch:             # "Run workflow" button on GitHub, or the page's Refresh button
+    inputs:
+      minutes:
+        description: "Minutes of searching"
+        default: "80"
   push:
     branches: [main]
-    paths: [settings.toml, scanner/**, docs/index.html]
+    paths: [settings.toml, scanner/**]   # a page-only change goes out through page.yml, without a scan
 
 permissions:
   contents: write
@@ -31,12 +35,15 @@ jobs:
           git show origin/gh-pages:cache.json.gz > docs/cache.json.gz || rm -f docs/cache.json.gz
 
       - name: Scan Google Flights (80 minutes of searches, oldest prices first)
-        run: uv run --frozen python scanner/scan.py --minutes 80
+        run: uv run --frozen python scanner/scan.py --minutes ${{ inputs.minutes || 80 }}
 
       - name: Publish the page (gh-pages branch, one commit, no history)
         run: |
           mkdir site
-          cp docs/index.html docs/results.json docs/cache.json.gz site/
+          cp docs/results.json docs/cache.json.gz docs/status.json site/
+          # newest page from main, in case it changed while this scan was running
+          git fetch -q --depth=1 origin main
+          git show FETCH_HEAD:docs/index.html > site/index.html
           touch site/.nojekyll
           cd site
           git init -q -b gh-pages

@@ -1,0 +1,37 @@
+name: Publish page only
+
+# A change to the page alone goes live in a minute, without a new
+# 80-minute scan (which would also use up Google's patience).
+on:
+  push:
+    branches: [main]
+    paths: [docs/index.html]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: page
+  cancel-in-progress: false
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Put the new page next to the current prices
+        run: |
+          git fetch --depth=1 origin gh-pages
+          mkdir site
+          git archive origin/gh-pages | tar -x -C site
+          cp docs/index.html site/index.html
+          touch site/.nojekyll
+          cd site
+          git init -q -b gh-pages
+          git add .
+          git -c user.name="trip-scanner" -c user.email="actions@users.noreply.github.com" \
+            commit -q -m "Page $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages

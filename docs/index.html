@@ -25,11 +25,16 @@
   body { margin: 0; background: var(--bg); color: var(--text);
     font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
-  header { padding: 18px 16px 8px; }
+  header { padding: 18px 16px 8px; display: flex; gap: 10px; align-items: flex-start; }
+  header .titles { flex: 1; min-width: 0; }
   h1 { font-size: 22px; margin: 0 0 2px; }
   .sub { color: var(--muted); font-size: 13px; }
+  .runline { font-size: 13px; color: var(--accent); margin-top: 3px; }
+  .refresh { flex: none; border: 0; border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 14px;
+    font-weight: 600; background: var(--accent-soft); color: var(--accent); }
   .notice { margin: 8px 16px 0; padding: 10px 12px; border-radius: 10px; font-size: 14px;
     background: var(--warn-soft); color: var(--warn); }
+  .notice.info { background: var(--accent-soft); color: var(--accent); }
   nav { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 16px 6px;
     border-bottom: 1px solid var(--line); }
   .tabs { display: flex; gap: 6px; }
@@ -47,8 +52,9 @@
     box-shadow: 0 1px 2px rgba(0,0,0,.06); }
   .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .city { font-size: 18px; font-weight: 700; }
-  .price { font-size: 20px; font-weight: 800; white-space: nowrap; }
-  .pp { color: var(--muted); font-size: 13px; text-align: right; }
+  .price { font-size: 20px; font-weight: 800; white-space: nowrap; text-align: right; }
+  .pp { color: var(--muted); font-size: 13px; text-align: right; white-space: nowrap; }
+  .pp.hi { color: var(--accent); font-weight: 700; font-size: 14px; }
   .dates { color: var(--muted); font-size: 14px; margin: 2px 0 8px; }
   .leg { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; font-size: 14px; padding: 3px 0; }
   .leg .air { color: var(--muted); }
@@ -65,12 +71,44 @@
   footer li { margin-bottom: 6px; }
   .more { display: block; width: 100%; border: 0; background: var(--card); color: var(--accent);
     font: inherit; font-weight: 600; padding: 12px; border-radius: 12px; }
+  /* refresh panel */
+  .sheet { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.4);
+    display: flex; align-items: flex-end; justify-content: center; }
+  .sheet[hidden] { display: none; }
+  .sheet-box { background: var(--bg); width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto;
+    border-radius: 18px 18px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .sheet-head b { font-size: 18px; }
+  .x { border: 0; background: var(--card); color: var(--muted); font: inherit; border-radius: 999px;
+    width: 34px; height: 34px; }
+  .st { font-size: 14px; background: var(--card); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+  .st p { margin: 0 0 6px; } .st p:last-child { margin: 0; }
+  .act { display: block; width: 100%; border: 0; border-radius: 12px; padding: 12px; margin-bottom: 8px;
+    font: inherit; font-weight: 600; background: var(--card); color: var(--accent); }
+  .act.primary { background: var(--accent); color: #fff; }
+  .act:disabled { opacity: .5; }
+  .hint { font-size: 14px; color: var(--muted); margin: 2px 2px 10px; min-height: 1px; }
+  details { background: var(--card); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+  summary { font-weight: 600; color: var(--accent); }
+  details ol { padding-left: 20px; margin: 8px 0; } details li { margin-bottom: 5px; }
+  details a { color: var(--accent); }
+  .tokrow { display: flex; gap: 6px; margin-top: 8px; }
+  .tokrow input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  .tokrow button { border: 0; border-radius: 10px; padding: 8px 12px; font: inherit; font-weight: 600;
+    background: var(--accent); color: #fff; }
+  .small { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .link { border: 0; background: none; padding: 0; font: inherit; color: var(--bad); text-decoration: underline; }
 </style>
 </head>
 <body>
 <header>
-  <h1>✈️ Trips from Lisbon</h1>
-  <div class="sub" id="sub">Loading…</div>
+  <div class="titles">
+    <h1>✈️ Trips from Lisbon</h1>
+    <div class="sub" id="sub">Loading…</div>
+    <div class="runline" id="runline"></div>
+  </div>
+  <button class="refresh" id="openRefresh">🔄 Refresh</button>
 </header>
 <div id="notice"></div>
 <nav>
@@ -86,22 +124,50 @@
 <main id="list"></main>
 <footer id="foot"></footer>
 
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-box" role="dialog" aria-label="Refresh">
+    <div class="sheet-head"><b>🔄 Refresh</b><button class="x" id="closeRefresh" aria-label="Close">✕</button></div>
+    <div class="st" id="scanStatus">Checking…</div>
+    <button class="act" id="reload">Reload the prices on this page</button>
+    <button class="act primary" id="scanNow">Start a new scan now</button>
+    <div class="hint" id="scanHint"></div>
+    <details id="setup">
+      <summary id="setupTitle">Set up one-tap scans</summary>
+      <div id="setupBody"></div>
+    </details>
+  </div>
+</div>
+
 <script>
 const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const state = { kind: "weekend", perCity: true, noBagExtra: false, month: "all", shown: 40 };
-let data = null;
+const SCAN_MINUTES = 80;
+const store = {  // settings remembered on this phone
+  get(k, dflt) { try { const v = localStorage.getItem(k); return v == null ? dflt : JSON.parse(v); } catch { return dflt; } },
+  set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const prefs = store.get("trip-prefs", {});
+const state = { kind: "weekend", perCity: prefs.perCity ?? true, noBagExtra: prefs.noBagExtra ?? false,
+  sort: prefs.sort === "day" ? "day" : "total", month: "all", shown: 40 };
+const savePrefs = () => store.set("trip-prefs", { perCity: state.perCity, noBagExtra: state.noBagExtra, sort: state.sort });
+let data = null, status = null, run = null, pollTimer = null;
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const d = iso => new Date(iso.slice(0, 10) + "T12:00:00");
 const dayLabel = iso => { const x = d(iso); return `${DAYS[x.getDay()]} ${x.getDate()} ${MONTHS[x.getMonth()]}`; };
 const hm = iso => iso.slice(11, 16);
-const money = n => (data.settings.currency === "EUR" ? "€" : "") + Math.round(n);
+const money = n => (data?.settings.currency === "EUR" || !data ? "€" : "") + Math.round(n);
+const when = iso => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const clock = iso => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const perDay = t => t.total / t.days;
 
-// GitHub links worked out from the page address (owner.github.io/repo)
-const owner = location.hostname.endsWith("github.io") ? location.hostname.split(".")[0] : null;
-const repo = owner ? location.pathname.split("/").filter(Boolean)[0] : null;
+// GitHub links worked out from the page address (owner.github.io/repo); ?gh=owner/repo for testing
+const ghParam = new URLSearchParams(location.search).get("gh");
+const owner = ghParam ? ghParam.split("/")[0] : location.hostname.endsWith("github.io") ? location.hostname.split(".")[0] : null;
+const repo = ghParam ? ghParam.split("/")[1] : owner ? location.pathname.split("/").filter(Boolean)[0] : null;
 const gh = owner && repo ? `https://github.com/${owner}/${repo}` : null;
+const api = owner && repo ? `https://api.github.com/repos/${owner}/${repo}/actions/workflows/scan.yml` : null;
+const token = () => store.get("trip-gh-key", null);
 
 function rule() {
   const s = data.settings;
@@ -132,7 +198,8 @@ function card(t) {
     : `<span class="badge up">↑ was ${money(t.was)}</span>`);
   return `<div class="card">
     <div class="top"><div class="city">${esc(t.city)}</div>
-      <div><div class="price">${money(t.total)}</div><div class="pp">${money(t.pp)} each</div></div></div>
+      <div><div class="price">${money(t.total)}</div><div class="pp">${money(t.pp)} each</div>
+      <div class="pp ${state.sort === "day" ? "hi" : ""}">${money(perDay(t))} a day</div></div></div>
     <div class="dates">${dayLabel(t.out.dep)} → ${dayLabel(t.back.dep)} · ${t.days} days · ${esc(t.kind)}</div>
     ${legHtml("🛫", t.out)}${legHtml("🛬", t.back)}
     ${badges.length ? `<div class="badges">${badges.join("")}</div>` : ""}
@@ -141,9 +208,10 @@ function card(t) {
 }
 
 function filtered() {
-  let list = (data.trips[state.kind] || []);
+  let list = [...(data.trips[state.kind] || [])];
   if (state.noBagExtra) list = list.filter(t => !t.bag_extra);
   if (state.month !== "all") list = list.filter(t => t.out.dep.slice(0, 7) === state.month);
+  list.sort(state.sort === "day" ? (a, b) => perDay(a) - perDay(b) || a.total - b.total : (a, b) => a.total - b.total);
   if (state.perCity) { const seen = new Set(); list = list.filter(t => !seen.has(t.city) && seen.add(t.city)); }
   return list;
 }
@@ -155,8 +223,9 @@ function render() {
     ["perCity", "Cheapest per city"],
     ["noBagExtra", "Hide cabin-bag-extra airlines"],
   ];
-  document.getElementById("filters").innerHTML = f.map(([k, label]) =>
-    `<button class="chip ${state[k] ? "on" : ""}" data-f="${k}">${label}</button>`).join("");
+  document.getElementById("filters").innerHTML =
+    `<button class="chip on" data-sort="1">Sort: ${state.sort === "day" ? "price a day ⇅" : "total price ⇅"}</button>` +
+    f.map(([k, label]) => `<button class="chip ${state[k] ? "on" : ""}" data-f="${k}">${label}</button>`).join("");
   const months = [...new Set((data.trips[state.kind] || []).map(t => t.out.dep.slice(0, 7)))].sort();
   if (state.month !== "all" && !months.includes(state.month)) state.month = "all";
   document.getElementById("months").innerHTML = [["all", "All months"], ...months.map(m =>
@@ -171,46 +240,164 @@ function render() {
     : `<div class="empty">No trips match these filters.</div>`;
 }
 
-document.addEventListener("click", e => {
-  const b = e.target.closest("button"); if (!b || !data) return;
+// ---------- refresh panel ----------
+const sheet = document.getElementById("sheet");
+const hint = html => { document.getElementById("scanHint").innerHTML = html; };
+const running = () => run && (run.status === "queued" || run.status === "in_progress");
+
+async function checkRun() {
+  if (!api) return;
+  clearTimeout(pollTimer);
+  try {
+    const h = { Accept: "application/vnd.github+json" };
+    if (token()) h.Authorization = `Bearer ${token()}`;
+    const r = await fetch(`${api}/runs?per_page=1`, { headers: h, cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const wasRunning = running();
+    run = (await r.json()).workflow_runs?.[0] || null;
+    if (wasRunning && !running()) { hint("✅ The scan has finished. Prices reloaded."); await load(); }
+  } catch (e) { /* no network or GitHub busy: just show what we know */ }
+  showRun();
+  if (running()) pollTimer = setTimeout(checkRun, (sheet.hidden ? 120 : 60) * 1000);
+}
+
+function showRun() {
+  const line = document.getElementById("runline");
+  line.textContent = running()
+    ? `🔄 New scan ${run.status === "queued" ? "waiting to start" : "running since " + clock(run.run_started_at || run.created_at)}, about ${SCAN_MINUTES} min`
+    : "";
+  const p = [];
+  if (running()) p.push(`<p>🔄 <b>A scan is ${run.status === "queued" ? "waiting to start" : "running"}</b>, started ${clock(run.run_started_at || run.created_at)}. It takes about ${SCAN_MINUTES} minutes; this page reloads itself when it ends.</p>`);
+  if (status) {
+    const pct = Math.round(status.coverage * 100);
+    p.push(`<p>Last scan ended ${esc(when(status.finished))}: ${status.searches.toLocaleString("en-GB")} searches, ${status.failed} failed.</p>`);
+    p.push(pct >= 90
+      ? `<p>${pct}% of prices are fresh, so the list shows that scan's prices.</p>`
+      : `<p>New prices are still being collected: <b>${pct}%</b> ready. The list switches to them at 90%; until then it shows the prices from ${esc(when(data.generated))}.</p>`);
+  } else if (data) p.push(`<p>Prices on this page are from ${esc(when(data.generated))}.</p>`);
+  if (!running() && run && run.conclusion && run.conclusion !== "success")
+    p.push(`<p>⚠️ The last scan on GitHub ended with “${esc(run.conclusion)}”. <a href="${esc(run.html_url)}" target="_blank" rel="noopener">See it</a></p>`);
+  document.getElementById("scanStatus").innerHTML = p.join("") || "<p>No scan information yet.</p>";
+  const btn = document.getElementById("scanNow");
+  btn.hidden = !gh;
+  btn.disabled = running();
+  btn.textContent = running() ? "A scan is already running" : token() ? "Start a new scan now" : "Start a new scan (opens GitHub)";
+  showSetup();
+}
+
+function showSetup() {
+  const box = document.getElementById("setup");
+  box.hidden = !gh;
+  if (!gh) return;
+  document.getElementById("setupTitle").textContent = token() ? "One-tap scans: on" : "Set up one-tap scans";
+  document.getElementById("setupBody").innerHTML = token()
+    ? `<p class="small">A GitHub key is saved on this phone, so <b>Start a new scan now</b> works with one tap.</p>
+       <button class="link" id="forget">Remove the key from this phone</button>`
+    : `<ol>
+        <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → new key</a> (log in if asked).</li>
+        <li>Name: <b>Trip scanner button</b>. Expiration: <b>1 year</b>.</li>
+        <li>Repository access: <b>Only select repositories</b> → <b>${esc(repo)}</b>.</li>
+        <li>Permissions → Repository → <b>Actions</b>: <b>Read and write</b>. Nothing else.</li>
+        <li>Tap <b>Generate token</b>, copy it, paste it here and tap Save.</li>
+      </ol>
+      <div class="tokrow"><input id="tok" type="password" autocomplete="off" placeholder="github_pat_…"><button id="saveTok">Save</button></div>
+      <p class="small">The key stays only on this phone, in this app. It can only start scans of ${esc(repo)}, nothing else.
+      If you added the page to your home screen, set it up there (it keeps its own storage, apart from Safari).</p>`;
+}
+
+async function startScan() {
+  if (!token()) {
+    window.open(`${gh}/actions/workflows/scan.yml`, "_blank", "noopener");
+    hint("GitHub opens: tap <b>Run workflow</b>, then the green <b>Run workflow</b>. Or set up one-tap scans below.");
+    return;
+  }
+  const btn = document.getElementById("scanNow");
+  btn.disabled = true; hint("Starting…");
+  try {
+    const r = await fetch(`${api}/dispatches`, { method: "POST",
+      headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token()}` },
+      body: JSON.stringify({ ref: "main" }) });
+    if (r.ok) {
+      hint(`✅ Scan started. It takes about ${SCAN_MINUTES} minutes; you can close this page.`);
+      run = { status: "queued", created_at: new Date().toISOString() };
+      showRun();
+      setTimeout(checkRun, 8000);
+      return;
+    }
+    hint(r.status === 401 ? "❌ GitHub didn't accept the key (expired or mistyped). Remove it and set it up again below."
+      : r.status === 403 || r.status === 404 ? `❌ The key isn't allowed to start scans: it needs <b>Actions: Read and write</b> on ${esc(repo)}.`
+      : `❌ GitHub answered ${r.status}. Try again later.`);
+  } catch (e) {
+    hint("❌ Couldn't reach GitHub. Check the internet connection.");
+  }
+  btn.disabled = false;
+}
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "openRefresh") { sheet.hidden = false; hint(""); showRun(); checkRun(); return; }
+  if (b.id === "closeRefresh") { sheet.hidden = true; return; }
+  if (b.id === "reload") { hint("Reloading…"); await load(); await checkRun(); hint("✅ Reloaded " + clock(new Date().toISOString()) + "."); return; }
+  if (b.id === "scanNow") { startScan(); return; }
+  if (b.id === "saveTok") {
+    const v = document.getElementById("tok").value.trim();
+    if (!/^(github_pat_|ghp_)\w{20,}$/.test(v)) { hint("❌ That doesn't look like a GitHub key (it starts with github_pat_)."); return; }
+    store.set("trip-gh-key", v); hint("✅ Key saved. Now tap <b>Start a new scan now</b>."); showRun(); return;
+  }
+  if (b.id === "forget") { store.set("trip-gh-key", null); hint("Key removed from this phone."); showRun(); return; }
+  if (!data) return;
   if (b.dataset.k) { state.kind = b.dataset.k; state.shown = 40; window.scrollTo(0, 0); }
-  else if (b.dataset.f) { state[b.dataset.f] = !state[b.dataset.f]; state.shown = 40; }
+  else if (b.dataset.sort) { state.sort = state.sort === "day" ? "total" : "day"; state.shown = 40; savePrefs(); }
+  else if (b.dataset.f) { state[b.dataset.f] = !state[b.dataset.f]; state.shown = 40; savePrefs(); }
   else if (b.dataset.m) { state.month = b.dataset.m; state.shown = 40; }
   else if (b.id === "more") state.shown += 40;
   else return;
   render();
 });
+sheet.addEventListener("click", e => { if (e.target === sheet) sheet.hidden = true; });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && running()) checkRun(); });
+
+async function getJson(file) {
+  const r = await fetch(file + "?t=" + Date.now(), { cache: "no-store" });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
 
 async function load() {
   const file = new URLSearchParams(location.search).get("file") || "results.json";
-  try {
-    const r = await fetch(file + "?t=" + Date.now(), { cache: "no-store" });
-    data = await r.json();
-  } catch (e) {
+  try { data = await getJson(file); } catch (e) {
     document.getElementById("sub").textContent = "No results yet: the first scan hasn't finished.";
     return;
   }
-  const when = new Date(data.generated);
-  const hours = (Date.now() - when) / 36e5;
+  try { status = await getJson("status.json"); } catch (e) { status = null; }
+  const hours = (Date.now() - new Date(data.generated)) / 36e5;
   const st = data.stats;
   document.getElementById("sub").textContent =
     `${data.settings.adults} adults · prices for all ${data.settings.adults}, round trip · updated ` +
-    when.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) +
-    ` · ${st.cities} cities`;
+    when(data.generated) + ` · ${st.cities} cities`;
   const notes = [];
-  if (hours > 36) notes.push(`⚠️ These prices are ${Math.round(hours / 24)} days old: the daily scan may have stopped.`);
-  if (st.failed > st.searches * 0.1) notes.push(`⚠️ ${st.failed} of ${st.searches} searches failed in the last scan, so some trips may be missing.`);
-  document.getElementById("notice").innerHTML = notes.map(n => `<div class="notice">${esc(n)}</div>`).join("");
+  if (status && status.coverage < 0.9 && new Date(status.finished) > new Date(data.generated)) {
+    const perRun = status.searches / status.needed;
+    const runs = perRun > 0 ? Math.ceil((0.9 - status.coverage) / perRun) : null;
+    notes.push(["info", `ℹ️ New prices are being collected (${Math.round(status.coverage * 100)}% ready). ` +
+      `This list keeps the prices from ${when(data.generated)} until 90% are ready` +
+      (runs ? `, about ${runs} more daily scan${runs > 1 ? "s" : ""}.` : ".")]);
+  } else if (hours > 36) notes.push(["", `⚠️ These prices are ${Math.round(hours / 24)} days old: the daily scan may have stopped.`]);
+  if (st.failed > st.searches * 0.1) notes.push(["", `⚠️ ${st.failed} of ${st.searches} searches failed in the scan behind this list, so some trips may be missing.`]);
+  document.getElementById("notice").innerHTML = notes.map(([c, n]) => `<div class="notice ${c}">${esc(n)}</div>`).join("");
+  const last = status || { searches: st.searches, failed: st.failed, seconds: st.seconds };
   document.getElementById("foot").innerHTML = `<ul>
     <li>Prices come from Google Flights, for ${data.settings.adults} people, economy, without a cabin bag. Each trip pairs the cheapest flight out with the cheapest flight back, so they may be two separate tickets.</li>
+    <li>“A day” is the total price for both of you divided by the number of days of the trip.</li>
     <li>Prices change: tap <b>Check on Google Flights</b> to see today's price, set the bags filter, and book.</li>
     <li>🧳 = low-cost airline whose cheapest fare only allows a small under-seat bag.</li>
-    ${gh ? `<li><a href="${gh}/edit/main/settings.toml">Change cities or times</a> · <a href="${gh}/actions/workflows/scan.yml">Run a scan now</a> (GitHub login needed)</li>` : ""}
-    <li>Last scan: ${st.searches} searches in ${Math.round(st.seconds / 60)} min, ${st.failed} failed. Each day refreshes the oldest prices first, so the whole list is renewed every 2–3 days.</li>
+    ${gh ? `<li><a href="${gh}/edit/main/settings.toml">Change cities or times</a> (GitHub login needed)</li>` : ""}
+    <li>Last scan: ${last.searches} searches in ${Math.round(last.seconds / 60)} min, ${last.failed} failed. Each day refreshes the oldest prices first, so the whole list is renewed every 2–3 days.</li>
   </ul>`;
   render();
+  showRun();
 }
-load();
+load().then(checkRun);
 </script>
 </body>
 </html>

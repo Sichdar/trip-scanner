@@ -40,6 +40,7 @@ from fli.search import SearchFlights  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 OUT_FILE = ROOT / "docs" / "results.json"
 CACHE_FILE = ROOT / "docs" / "cache.json.gz"
+STATUS_FILE = ROOT / "docs" / "status.json"
 WORKERS = 3
 ATTEMPTS = 4
 MIN_INTERVAL = 0.35  # seconds between searches, all threads together (~3 a second)
@@ -355,6 +356,11 @@ def main() -> int:
     fetched = {tuple(k.split("|")): v["t"] for k, v in cache.items()}
     coverage = len(cache) / len(needed) if needed else 0
     print(f"Searches done {done}, failed {failed}, {secs} s; cache covers {coverage:.0%}")
+    if not args.quick:  # small file the page reads to show how the last scan went
+        STATUS_FILE.write_text(json.dumps({
+            "finished": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),
+            "searches": done, "failed": failed, "seconds": secs,
+            "needed": len(needed), "coverage": round(coverage, 3)}), encoding="utf-8")
     if args.quick:  # quick test: use this run's results only
         flights = {tuple(k.split("|")): v["f"] for k, v in cache.items()}
     elif coverage < 0.9 and OUT_FILE.exists():
