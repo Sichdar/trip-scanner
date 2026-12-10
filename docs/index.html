@@ -539,7 +539,7 @@ async function load() {
     <li>Prices change: tap <b>Check on Google Flights</b> to see today's price, set the bags filter, and book.</li>
     <li>🧳 = low-cost airline whose cheapest fare only allows a small under-seat bag.</li>
     ${gh ? `<li><a href="${gh}/edit/main/settings.toml">Change cities or times</a> (GitHub login needed)</li>` : ""}
-    <li>Last scan: ${last.searches} searches in ${Math.round(last.seconds / 60)} min, ${last.failed} failed. Each day refreshes the oldest prices first, so the whole list is renewed every 2–3 days.</li>
+    <li>Last scan: ${last.searches ? `${last.searches} searches in ${Math.round(last.seconds / 60)} min, ${last.failed} failed` : "nothing needed refreshing (all prices under a day old)"}. Each day refreshes the oldest prices first, so the whole list is renewed every 2–3 days.</li>
   </ul>`;
   render();
   showRun();

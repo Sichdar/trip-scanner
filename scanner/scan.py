@@ -366,6 +366,9 @@ def main() -> int:
     elif coverage < 0.9 and OUT_FILE.exists():
         print("Less than 90% of searches available yet: keeping the previous page results.")
         return 0
+    elif done == 0 and OUT_FILE.exists():
+        print("Nothing needed refreshing: keeping the previous page results (and its price changes).")
+        return 0
 
     previous = {}
     if OUT_FILE.exists() and not args.quick:

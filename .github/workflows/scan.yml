@@ -10,7 +10,7 @@ on:
         default: "80"
   push:
     branches: [main]
-    paths: [settings.toml, scanner/**]   # a page-only change goes out through page.yml, without a scan
+    paths: [settings.toml, scanner/scan.py]   # a page-only change goes out through page.yml, without a scan
 
 permissions:
   contents: write
