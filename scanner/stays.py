@@ -92,25 +92,32 @@ def to_eur(amount: float, cur: str) -> float | None:
     return amount / _rates[cur] if _rates.get(cur) else None
 
 
-def parse(page: str) -> list[dict]:
-    """Each hotel shows: name, '€123' (a night), '€245 total', '2 nights with taxes + fees',
-    then its rating ('4.5') and kind ('4-star hotel'). The same price block repeats after
-    'View prices', which is skipped. The night price is the total / nights, because outside
-    Europe the 'a night' price can leave out taxes. Prices come back in euros."""
+def parse(page: str, nights: int | None = None) -> list[dict]:
+    """Each hotel shows: name, '€123', ['$88 nightly' on US pages,] '€245 total',
+    '2 nights with taxes + fees', then its rating ('4.5') and kind ('4-star hotel'). The same
+    price block repeats after 'View prices', which is skipped. The night price is the total /
+    nights, because the US 'nightly' price leaves out taxes ($88 nightly, $229 for 2 nights).
+    Prices come back in euros. With `nights`, prices for another length of stay are left out:
+    Google sometimes ignores the dates asked for and shows its default stay (Dec 15-16, 1 night,
+    seen 10/12/2026)."""
     lines = page_lines(page)
     money = re.compile(r"(US\$|[€$£])\s?([\d,]+)")
-    starts = [i for i in range(1, len(lines) - 2)
-              if money.fullmatch(lines[i]) and re.fullmatch(r"(?:US\$|[€$£])\s?[\d,]+ total", lines[i + 1])
-              and "night" in lines[i + 2] and lines[i - 1] != "View prices"]
     hotels = []
-    for n, i in enumerate(starts):
-        block = lines[i:starts[n + 1] if n + 1 < len(starts) else i + 60]
+    for i in range(1, len(lines) - 3):
+        if not money.fullmatch(lines[i]) or lines[i - 1] == "View prices":
+            continue
+        j = i + 1 + bool(re.fullmatch(r"(?:US\$|[€$£])\s?[\d,]+ nightly", lines[i + 1]))
+        tot = re.fullmatch(r"(US\$|[€$£])\s?([\d,]+) total", lines[j])
+        stay = re.match(r"(\d+) nights? with taxes", lines[j + 1])
+        if not (tot and stay) or (nights and int(stay.group(1)) != nights):
+            continue
+        block = lines[i:i + 40]
+        nxt = next((k for k in range(j + 2, len(block)) if money.fullmatch(block[k]) and block[k - 1] != "View prices"
+                    and k + 1 < len(block) and re.search(r"total|nightly", block[k + 1])), len(block))
+        block = block[:nxt]
         rating = next((float(x) for x in block[2:15] if re.fullmatch(r"[1-5]\.\d", x)), None)
         stars = next((int(m.group(1)) for x in block if (m := re.fullmatch(r"(\d)-star (?:tourist )?(?:hotel|residence)", x))), None)
-        sym, total = money.match(lines[i + 1]).groups()
-        nights = re.match(r"(\d+) nights?", lines[i + 2])
-        night = int(total.replace(",", "")) / int(nights.group(1)) if nights else int(money.fullmatch(lines[i]).group(2).replace(",", ""))
-        eur = to_eur(night, CURRENCY[sym])
+        eur = to_eur(int(tot.group(2).replace(",", "")) / int(stay.group(1)), CURRENCY[tot.group(1)])
         if eur is not None:
             hotels.append({"name": lines[i - 1], "night": round(eur), "rating": rating, "stars": stars})
     return hotels
@@ -133,10 +140,11 @@ _told = False
 
 def look_up(city: str, checkin: str, checkout: str) -> dict | None:
     global _told
+    nights = (dt.date.fromisoformat(checkout) - dt.date.fromisoformat(checkin)).days
     for attempt in range(2):
         try:
             page = fetch(city, checkin, checkout)
-            s = summary(parse(page))
+            s = summary(parse(page, nights))
             if s:
                 return s
             if not _told:  # say once what Google sent instead of a hotel list
