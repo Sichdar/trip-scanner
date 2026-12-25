@@ -11,3 +11,5 @@ project-log*.md
 change-log.md
 docs/stays.json
 stays-debug.txt
+docs/flex.json
+docs/search*.json

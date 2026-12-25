@@ -5,7 +5,7 @@ name: Publish page only
 on:
   push:
     branches: [main]
-    paths: [docs/index.html, costs.toml]
+    paths: [docs/index.html, docs/cities.json, costs.toml, scanner/flex.py, .github/workflows/page.yml]
   workflow_dispatch:
 
 permissions:
@@ -27,7 +27,8 @@ jobs:
           git fetch --depth=1 origin gh-pages
           mkdir site
           git archive origin/gh-pages | tar -x -C site
-          cp docs/index.html site/index.html
+          cp docs/index.html docs/cities.json site/
+          python3 scanner/flex.py site/cache.json.gz site/flex.json || echo "flex.json not renewed"
           python3 scanner/costs_json.py site/costs.json
           touch site/.nojekyll
           cd site

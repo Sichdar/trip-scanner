@@ -1,0 +1,66 @@
+name: Search one city
+
+# Started by the page's "Search now" button, or by hand here ("Run workflow").
+# The result goes to the "searches" branch as <id>.json; the page picks it up from there.
+run-name: ${{ inputs.id || github.run_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      city:
+        description: "City (English or Portuguese) or airport code"
+        required: true
+      month:
+        description: "Departure month like 2027-02, or all (next 6 months)"
+        default: "all"
+      nights:
+        description: "Nights, fewest-most"
+        default: "2-7"
+      adults:
+        description: "Adults"
+        type: choice
+        options: ["1", "2", "4"]
+        default: "2"
+      id:
+        description: "Leave empty (the page fills this in)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: search
+  cancel-in-progress: false
+
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:               # typed text only ever reaches the shell as variables
+      CITY: ${{ inputs.city }}
+      MONTH: ${{ inputs.month }}
+      NIGHTS: ${{ inputs.nights }}
+      ADULTS: ${{ inputs.adults }}
+      ID: ${{ inputs.id || github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Search Google Flights for this city
+        run: |
+          [[ "$ID" =~ ^[A-Za-z0-9-]{1,40}$ ]] || { echo "Bad id"; exit 1; }
+          uv run --frozen python scanner/search.py --city="$CITY" --month="$MONTH" --nights="$NIGHTS" --adults="$ADULTS" --minutes 10 --out "new/$ID.json"
+
+      - name: Publish the result (searches branch, newest 20 kept, no history)
+        run: |
+          mkdir site
+          if git fetch -q --depth=1 origin searches; then git archive FETCH_HEAD | tar -x -C site; fi
+          # keep the 19 newest by the time written inside each file
+          (cd site && for f in *.json; do [ -f "$f" ] && echo "$(jq -r .generated "$f") $f"; done | sort -r | tail -n +20 | cut -d' ' -f2 | xargs -r rm -f)
+          cp "new/$ID.json" site/
+          cd site
+          git init -q -b searches
+          git add .
+          git -c user.name="trip-scanner" -c user.email="actions@users.noreply.github.com" commit -q -m "Search results"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" searches
