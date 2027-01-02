@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trips">
+<meta name="theme-color" content="#0b5cad">
+<title>Trips from Lisbon</title>
+<style>
+  :root {
+    --bg: #f4f6f9; --card: #fff; --text: #17202a; --muted: #5d6b7a; --line: #e2e7ee;
+    --accent: #0b5cad; --accent-soft: #e5f0fb; --good: #12803c; --good-soft: #e3f5e9;
+    --warn: #9a5b00; --warn-soft: #fff3dc; --bad: #b42318;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1419; --card: #1a2129; --text: #e8edf2; --muted: #98a6b5; --line: #2a333d;
+      --accent: #6cb0ff; --accent-soft: #1b2d42; --good: #5fd68a; --good-soft: #17301f;
+      --warn: #f0b860; --warn-soft: #33270f; --bad: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  header { padding: 18px 16px 8px; display: flex; gap: 10px; align-items: flex-start; }
+  header .titles { flex: 1; min-width: 0; }
+  h1 { font-size: 22px; margin: 0 0 2px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .runline { font-size: 13px; color: var(--accent); margin-top: 3px; }
+  .refresh { flex: none; border: 0; border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 14px;
+    font-weight: 600; background: var(--accent-soft); color: var(--accent); }
+  .notice { margin: 8px 16px 0; padding: 10px 12px; border-radius: 10px; font-size: 14px;
+    background: var(--warn-soft); color: var(--warn); }
+  .notice.info { background: var(--accent-soft); color: var(--accent); }
+  nav { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 16px 8px;
+    border-bottom: 1px solid var(--line); }  /* only the tabs stay on screen while scrolling */
+  .filterbox { padding: 0 16px 6px; border-bottom: 1px solid var(--line); }
+  .tabs { display: flex; gap: 6px; }
+  .tabs button { flex: 1; border: 0; border-radius: 10px; padding: 10px 4px; font: inherit;
+    font-size: 15px; font-weight: 600; background: var(--card); color: var(--muted); }
+  .tabs button.on { background: var(--accent); color: #fff; }
+  .rule { font-size: 13px; color: var(--muted); margin: 8px 2px 6px; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  #filters { flex-wrap: wrap; }  /* all filters visible, no sideways scrolling */
+  .chip { flex: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px;
+    font: inherit; font-size: 14px; background: var(--card); color: var(--text); }
+  .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  main { padding: 10px 12px 30px; }
+  .card { background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .city { font-size: 18px; font-weight: 700; }
+  .price { font-size: 20px; font-weight: 800; white-space: nowrap; text-align: right; }
+  .pp { color: var(--muted); font-size: 13px; text-align: right; white-space: nowrap; }
+  .pp.hi { color: var(--accent); font-weight: 700; font-size: 14px; }
+  .dates { color: var(--muted); font-size: 14px; margin: 2px 0 8px; }
+  .leg { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; font-size: 14px; padding: 3px 0; }
+  .leg .air { color: var(--muted); }
+  .leg .p { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .badge { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); }
+  .badge.down { background: var(--good-soft); color: var(--good); }
+  .badge.up { background: var(--line); color: var(--muted); }
+  .go { display: block; margin-top: 10px; text-align: center; padding: 10px; border-radius: 10px;
+    background: var(--accent-soft); color: var(--accent); font-weight: 600; text-decoration: none; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+  footer { padding: 4px 18px 40px; color: var(--muted); font-size: 13px; }
+  footer a { color: var(--accent); }
+  footer li { margin-bottom: 6px; }
+  .more { display: block; width: 100%; border: 0; background: var(--card); color: var(--accent);
+    font: inherit; font-weight: 600; padding: 12px; border-radius: 12px; }
+  /* refresh panel */
+  .sheet { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.4);
+    display: flex; align-items: flex-end; justify-content: center; }
+  .sheet[hidden] { display: none; }
+  .sheet-box { background: var(--bg); width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto;
+    border-radius: 18px 18px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .sheet-head b { font-size: 18px; }
+  .x { border: 0; background: var(--card); color: var(--muted); font: inherit; border-radius: 999px;
+    width: 34px; height: 34px; }
+  .st { font-size: 14px; background: var(--card); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+  .st p { margin: 0 0 6px; } .st p:last-child { margin: 0; }
+  .act { display: block; width: 100%; border: 0; border-radius: 12px; padding: 12px; margin-bottom: 8px;
+    font: inherit; font-weight: 600; background: var(--card); color: var(--accent); }
+  .act.primary { background: var(--accent); color: #fff; }
+  .act:disabled { opacity: .5; }
+  .hint { font-size: 14px; color: var(--muted); margin: 2px 2px 10px; min-height: 1px; }
+  details { background: var(--card); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+  summary { font-weight: 600; color: var(--accent); }
+  details ol { padding-left: 20px; margin: 8px 0; } details li { margin-bottom: 5px; }
+  details a { color: var(--accent); }
+  .tokrow { display: flex; gap: 6px; margin-top: 8px; }
+  .tokrow input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  .tokrow button { border: 0; border-radius: 10px; padding: 8px 12px; font: inherit; font-weight: 600;
+    background: var(--accent); color: #fff; }
+  .small { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .link { border: 0; background: none; padding: 0; font: inherit; color: var(--bad); text-decoration: underline; }
+  /* whole-trip costs */
+  .tabs button { font-size: 14px; padding: 9px 2px; line-height: 1.15; }
+  select.chip { appearance: none; -webkit-appearance: none; padding-right: 26px; font-weight: 600;
+    background: var(--accent-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%230b5cad'/%3E%3C/svg%3E") no-repeat right 10px center;
+    border-color: var(--accent); color: var(--accent); }
+  .whole { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--bg); font-size: 14px; }
+  .whole summary { list-style: none; color: var(--text); font-weight: 400; display: flex; justify-content: space-between; gap: 8px; }
+  .whole summary::-webkit-details-marker { display: none; }
+  .whole summary b { white-space: nowrap; }
+  .whole summary .more-i { color: var(--muted); font-size: 12px; }
+  .whole.hi summary b { color: var(--accent); }
+  .brk { display: grid; grid-template-columns: 22px 1fr auto; gap: 2px 6px; margin-top: 6px; color: var(--muted); }
+  .brk span:last-child, .brk .n { text-align: right; font-variant-numeric: tabular-nums; }
+  .links { display: flex; gap: 6px; margin-top: 8px; }
+  .links a { flex: 1; text-align: center; padding: 7px 4px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    text-decoration: none; background: var(--card); color: var(--accent); border: 1px solid var(--line); }
+  .ctl { background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; font-size: 14px; }
+  .ctl .row { display: flex; gap: 6px; margin: 6px 0 12px; }
+  .ctl .row .chip { flex: 1; text-align: center; }
+  .ctl input[type=range] { width: 100%; accent-color: var(--accent); }
+  .ctl .val { font-weight: 700; color: var(--accent); }
+  .ctl p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .cgrid { display: grid; grid-template-columns: 22px 1fr auto; gap: 3px 6px; font-size: 14px; margin-top: 6px; }
+  .cgrid .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cgrid .m { color: var(--muted); }
+  .how { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .lvl { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--line); color: var(--muted); font-weight: 400; }
+  /* good-value trips: gold ring + stars */
+  .card.deal { position: relative; box-shadow: 0 0 0 2px #d4a017, 0 0 14px rgba(212,160,23,.35); }
+  .stars { position: absolute; top: -10px; right: 12px; padding: 1px 8px; border-radius: 999px; font-size: 13px;
+    color: #5a3d00; background: linear-gradient(135deg, #ffe58a, #e0a915); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  .badge.gold { background: #fff2c4; color: #7a5300; }
+  @media (prefers-color-scheme: dark) { .badge.gold { background: #3a2f0c; color: #ffd75e; } }
+  button.stars { border: 0; font-family: inherit; cursor: pointer; font-weight: 800; font-size: 13px; padding: 2px 9px; }
+  /* switches row: adults + gold only */
+  .switches { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; white-space: nowrap; }
+  .seg { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+  .seg button { border: 0; background: none; font: inherit; font-size: 13px; padding: 5px 9px; border-radius: 999px; color: var(--muted); }
+  .seg button.on { background: var(--accent); color: #fff; font-weight: 600; }
+  .tog { display: flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--card); color: var(--text);
+    font: inherit; font-size: 13px; padding: 3px 4px 3px 9px; border-radius: 999px; }
+  .tog .knob { width: 34px; height: 20px; border-radius: 999px; background: var(--line); position: relative; transition: background .15s; }
+  .tog .knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: left .15s; }
+  .tog.on { border-color: #d4a017; }
+  .tog.on .knob { background: #d4a017; }
+  .tog.on .knob::after { left: 16px; }
+  .info { border: 0; background: none; font: inherit; font-size: 18px; line-height: 1; color: var(--accent); padding: 4px; }
+  .live { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--good-soft); color: var(--good); font-weight: 600; margin-left: 4px; }
+  .pass { display: inline-block; width: 14px; height: 19px; vertical-align: -3px; margin-left: 6px; }
+  .badge.passb { background: #f6e3e6; color: #7a1f2b; display: inline-flex; align-items: center; gap: 2px; }
+  .badge.passb .pass { width: 11px; height: 15px; margin: 0 3px 0 0; vertical-align: -2px; }
+  @media (prefers-color-scheme: dark) { .badge.passb { background: #3a1a20; color: #ffb3bd; } }
+  .gold-ex { font-size: 14px; } .gold-ex p { margin: 0 0 8px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="titles">
+    <h1>✈️ Trips from Lisbon</h1>
+    <div class="sub" id="sub">Loading…</div>
+    <div class="runline" id="runline"></div>
+  </div>
+  <button class="refresh" id="openRefresh">🔄 Refresh</button>
+</header>
+<div id="notice"></div>
+<nav>
+  <div class="tabs" id="tabs">
+    <button data-k="weekend" class="on">Weekend</button>
+    <button data-k="long_weekend">Long weekend</button>
+    <button data-k="week">Week</button>
+    <button data-k="costs">💶 Costs</button>
+  </div>
+</nav>
+<div class="filterbox">
+  <div class="switches" id="switches"></div>
+  <div class="rule" id="rule"></div>
+  <div class="chips" id="filters"></div>
+  <div class="chips" id="months" style="margin-top:6px"></div>
+</div>
+<main id="list"></main>
+<footer id="foot"></footer>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-box" role="dialog" aria-label="Refresh">
+    <div class="sheet-head"><b>🔄 Refresh</b><button class="x" id="closeRefresh" aria-label="Close">✕</button></div>
+    <div class="st" id="scanStatus">Checking…</div>
+    <button class="act" id="reload">Reload the prices on this page</button>
+    <button class="act primary" id="scanNow">Start a new scan now</button>
+    <div class="hint" id="scanHint"></div>
+    <details id="setup">
+      <summary id="setupTitle">Set up one-tap scans</summary>
+      <div id="setupBody"></div>
+    </details>
+  </div>
+</div>
+
+<div class="sheet" id="goldSheet" hidden>
+  <div class="sheet-box" role="dialog" aria-label="Gold ring">
+    <div class="sheet-head"><b>What the gold deals mean</b><button class="x" data-close="goldSheet" aria-label="Close">✕</button></div>
+    <div class="st gold-ex" id="goldBody"></div>
+  </div>
+</div>
+
+<script>
+const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const SCAN_MINUTES = 80;
+const store = {  // settings remembered on this phone
+  get(k, dflt) { try { const v = localStorage.getItem(k); return v == null ? dflt : JSON.parse(v); } catch { return dflt; } },
+  set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const prefs = store.get("trip-prefs", {});
+const SORTS = { total: "Flights only, total €", day: "Flights only, €/day", trip: "Whole trip, total €", tripday: "Whole trip, €/day" };
+const DEAL = 0.65;  // gold ring: flights a day at most 65% of the usual for that city and trip type
+const state = { kind: "weekend", perCity: prefs.perCity ?? true, noBagExtra: prefs.noBagExtra ?? false,
+  dealsOnly: prefs.dealsOnly ?? false,
+  sort: SORTS[prefs.sort] ? prefs.sort : "total", stay: prefs.stay === "mid" ? "mid" : "budget",
+  adults: prefs.adults === 1 ? 1 : 2,
+  // spending is kept per person; older phones saved it for 2
+  spendPP: Number.isFinite(prefs.spendPP) ? prefs.spendPP : Number.isFinite(prefs.spend) ? prefs.spend / 2 : 35,
+  month: "all", shown: 40 };
+const savePrefs = () => store.set("trip-prefs", { perCity: state.perCity, noBagExtra: state.noBagExtra, dealsOnly: state.dealsOnly,
+  sort: state.sort, stay: state.stay, adults: state.adults, spendPP: state.spendPP });
+let data = null, status = null, run = null, pollTimer = null, costs = {}, stays = {}, shownList = [];
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const d = iso => new Date(iso.slice(0, 10) + "T12:00:00");
+const dayLabel = iso => { const x = d(iso); return `${DAYS[x.getDay()]} ${x.getDate()} ${MONTHS[x.getMonth()]}`; };
+const hm = iso => iso.slice(11, 16);
+const money = n => (data?.settings.currency === "EUR" || !data ? "€" : "") + Math.round(n);
+const when = iso => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const clock = iso => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+// The scan prices flights for settings.adults (2). For 1 adult the page shows that price ÷ 2 × 1
+// (one seat at the same fare); Google can be a few euros off when only one seat is left at a fare.
+const scale = () => state.adults / (data?.settings.adults || 2);
+const fl = n => n * scale();             // a flight price for the chosen number of adults
+const perDay = t => t.total / t.days;    // for comparing and sorting (same order for 1 or 2)
+const people = (n = state.adults) => n === 1 ? "1 adult" : `${n} adults`;
+const forPeople = () => state.adults === 1 ? "for 1" : `for both`;
+const stayOf = t => stays[`${t.city}|${t.out.dep.slice(0, 10)}|${t.back.dep.slice(0, 10)}`] || null;
+// small passport booklet: dark red cover, gold globe
+const PASS = `<svg class="pass" viewBox="0 0 14 19" role="img" aria-label="passport needed"><rect x="0.5" y="0.5" width="13" height="18" rx="2" fill="#7a1f2b" stroke="#5a1220"/><circle cx="7" cy="8" r="3.6" fill="none" stroke="#e0b84a" stroke-width="1"/><path d="M3.4 8h7.2M7 4.4c-1.6 2.2-1.6 5 0 7.2M7 4.4c1.6 2.2 1.6 5 0 7.2" fill="none" stroke="#e0b84a" stroke-width=".8"/><rect x="4" y="14.2" width="6" height="1.3" rx=".6" fill="#e0b84a"/></svg>`;
+const passIcon = city => costs[city]?.passport ? PASS : "";
+const kindName = k => ({ weekend: "weekend", long_weekend: "long weekend", week: "week" }[k] || k);
+
+// usual price = median flights-a-day per city and trip type (needs 5+ trips to compare)
+let usual = {};
+function computeUsual() {
+  usual = {};
+  for (const [kind, list] of Object.entries(data.trips)) {
+    const by = {};
+    for (const t of list) (by[t.city] ||= []).push(perDay(t));
+    usual[kind] = {};
+    for (const [city, v] of Object.entries(by)) if (v.length >= 5) {
+      v.sort((a, b) => a - b);
+      const m = v.length >> 1;
+      usual[kind][city] = v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+    }
+  }
+}
+const dealPct = (t, kind = state.kind) => {
+  const u = usual[kind]?.[t.city];
+  return u && perDay(t) <= DEAL * u ? Math.round((1 - perDay(t) / u) * 100) : 0;
+};
+
+// Whole trip = flights + nights × room + airport transport both ways + spending.
+// Spending counts the two travel days as half days, so it is nights × daily amount.
+// Room: the live Google Hotels price for this trip's dates when the scan looked it up
+// (budget = 2nd cheapest hotel rated 3.5+, mid-range = their middle price), else the costs.toml estimate.
+// A room for 1 is counted at the room price for 2 (often the same; singles are sometimes a bit less).
+function whole(t) {
+  const c = costs[t.city];
+  if (!c) return null;
+  const n = state.adults;
+  const nights = Math.max(1, Math.round((d(t.back.dep) - d(t.out.dep)) / 864e5));
+  const live = stayOf(t);
+  const room = live ? (state.stay === "mid" ? live.mid : live.low) : (state.stay === "mid" ? c.stay_mid : c.stay_budget);
+  const stay = nights * room;
+  const taxi = c.taxi * 2;
+  const transport = c.bus != null ? c.bus * n * 2 : taxi;
+  const daily = state.spendPP * n * c.level;
+  const spend = nights * daily;
+  const flights = fl(t.total);
+  const total = flights + stay + transport + spend;
+  return { nights, room, live, stay, transport, taxi, byTaxi: c.bus == null, daily, spend, flights, total, perDay: total / t.days };
+}
+const sortKey = t => {
+  if (state.sort === "day") return perDay(t);
+  if (state.sort === "trip" || state.sort === "tripday") {
+    const w = whole(t);
+    return w ? (state.sort === "trip" ? w.total : w.perDay) : Infinity;  // cities without costs go last
+  }
+  return t.total;
+};
+const hotelLinks = (city, inD, outD) => {
+  const q = encodeURIComponent(city), n = state.adults;
+  const dates = inD ? `&checkin=${inD}&checkout=${outD}` : "";
+  return `<div class="links">
+    <a href="https://www.booking.com/searchresults.html?ss=${q}${dates}&group_adults=${n}&no_rooms=1&group_children=0" target="_blank" rel="noopener">🏨 Booking</a>
+    <a href="https://www.airbnb.com/s/${q}/homes?adults=${n}${dates}" target="_blank" rel="noopener">🏠 Airbnb</a>
+    <a href="https://www.google.com/travel/search?q=${encodeURIComponent(`hotels in ${city}` + (inD ? ` from ${inD} to ${outD} for ${people(n)}` : ""))}&hl=en&gl=PT&curr=EUR" target="_blank" rel="noopener">🔎 Google</a>
+  </div>`;
+};
+
+// GitHub links worked out from the page address (owner.github.io/repo); ?gh=owner/repo for testing
+const ghParam = new URLSearchParams(location.search).get("gh");
+const owner = ghParam ? ghParam.split("/")[0] : location.hostname.endsWith("github.io") ? location.hostname.split(".")[0] : null;
+const repo = ghParam ? ghParam.split("/")[1] : owner ? location.pathname.split("/").filter(Boolean)[0] : null;
+const gh = owner && repo ? `https://github.com/${owner}/${repo}` : null;
+const api = owner && repo ? `https://api.github.com/repos/${owner}/${repo}/actions/workflows/scan.yml` : null;
+const token = () => store.get("trip-gh-key", null);
+
+function rule() {
+  const s = data.settings;
+  const w = s.weekend || {}, stops = n => n === 0 ? "direct only" : `up to ${n} change${n > 1 ? "s" : ""}`;
+  return {
+    weekend: `Out Friday from ${w.leave_friday_from}:00, back Sunday leaving from ${w.leave_sunday_from ?? 0}:00 and landing by ${w.land_sunday_by}:00 · ${stops(w.max_stops)}`,
+    long_weekend: `4–5 days with Saturday and Sunday (Thu–Sun, Fri–Mon, Sat–Tue, Wed–Sun, Thu–Mon, Fri–Tue) · cheapest per city and weekend · ${stops((s.long_weekend||{}).max_stops)}`,
+    week: `Saturday to Saturday or Sunday to Sunday · ${stops((s.week||{}).max_stops)} · far-away cities appear only here`,
+  }[state.kind];
+}
+
+function legHtml(icon, f) {
+  const nextDay = f.arr.slice(0, 10) !== f.dep.slice(0, 10) ? "<sup>+1</sup>" : "";
+  const stops = f.stops === 0 ? "direct" : `${f.stops} stop${f.stops > 1 ? "s" : ""}`;
+  return `<div class="leg"><span>${icon}</span>
+    <span>${hm(f.dep)}–${hm(f.arr)}${nextDay} <span class="air">${esc(f.airline)} · ${stops} · ${esc(f.from)}→${esc(f.to)}</span></span>
+    <span class="p">${money(fl(f.price))}</span></div>`;
+}
+
+// Google Flights link from the scan says "for 2 adults": switch it to the chosen number
+const flightLink = t => t.link.replace(/for%20\d%20adults?/, encodeURIComponent(`for ${people()}`));
+
+function card(t, i) {
+  const badges = [];
+  const deal = dealPct(t);
+  if (deal) badges.push(`<span class="badge gold">${deal}% below the usual ${esc(t.city)} ${kindName(state.kind)}</span>`);
+  if (costs[t.city]?.passport) badges.push(`<span class="badge passb">${PASS}${esc(costs[t.city].passport)}</span>`);
+  if (t.bag_extra) badges.push(`<span class="badge">🧳 cabin bag usually extra</span>`);
+  if (t.checked && (Date.now() - new Date(t.checked + "T12:00:00")) / 864e5 > 1.5)
+    badges.push(`<span class="badge up">price checked ${dayLabel(t.checked)}</span>`);
+  if (t.out.self_transfer || t.back.self_transfer) badges.push(`<span class="badge">self-transfer</span>`);
+  if (t.was != null) badges.push(t.was > t.total
+    ? `<span class="badge down">↓ ${money(fl(t.was - t.total))} cheaper than yesterday</span>`
+    : `<span class="badge up">↑ was ${money(fl(t.was))}</span>`);
+  return `<div class="card ${deal ? "deal" : ""}">${deal ? `<button class="stars" data-gold="${i}" aria-label="Good deal, ${deal}% below usual: what does this mean?">−${deal}%</button>` : ""}
+    <div class="top"><div class="city">${esc(t.city)}${passIcon(t.city)}</div>
+      <div><div class="price">${money(fl(t.total))}</div>${state.adults > 1 ? `<div class="pp">${money(t.pp)} each</div>` : `<div class="pp">for 1</div>`}
+      <div class="pp ${state.sort === "day" ? "hi" : ""}">${money(fl(perDay(t)))}/day</div></div></div>
+    <div class="dates">${dayLabel(t.out.dep)} → ${dayLabel(t.back.dep)} · ${t.days} days · ${esc(t.kind)}</div>
+    ${legHtml("🛫", t.out)}${legHtml("🛬", t.back)}
+    ${badges.length ? `<div class="badges">${badges.join("")}</div>` : ""}
+    ${wholeHtml(t)}
+    <a class="go" href="${esc(flightLink(t))}" target="_blank" rel="noopener">Check on Google Flights</a>
+  </div>`;
+}
+
+function goldExplain(t) {
+  const u = t ? usual[state.kind]?.[t.city] : null;  // t is null when opened from the ⓘ button
+  const kn = kindName(state.kind);
+  return `<p>A gold ring and a gold tag like <b>−53%</b> mark a <b>good deal</b>: its flights cost at least ${Math.round((1 - DEAL) * 100)}% less a day than usual for that city and trip type.</p>
+    ${t && u ? `<p><b>This one:</b> ${esc(t.city)} ${kn} flights usually cost about <b>${money(fl(u))} a day</b> ${forPeople()}. This trip costs <b>${money(fl(perDay(t)))} a day</b>: <b>−${dealPct(t)}%</b>.</p>` : ""}
+    <p>“Usual” is the middle price of all the ${kn} trips to that city in the list (a city needs 5 or more trips to compare). So a cheap Paris weekend can get a gold ring, not only cities that are always cheap.</p>
+    <p>It looks at flights only, not the hotel. Turn on <b>Gold deals only</b> at the top to see just these trips.</p>`;
+}
+
+function wholeHtml(t) {
+  const w = whole(t);
+  if (!w) return "";
+  const c = costs[t.city], n = state.adults;
+  const hi = state.sort === "trip" || state.sort === "tripday";
+  const stayNote = w.live
+    ? `live from Google Hotels ${dayLabel(w.live.t)}, ${w.live.n} hotels`
+    : "estimate";
+  return `<details class="whole ${hi ? "hi" : ""}">
+    <summary><span>Whole trip ≈ <b>${money(w.total)}</b> · <b>${money(w.perDay)}</b>/day${w.live ? `<span class="live">🏨 live</span>` : ""}</span><span class="more-i">details ▾</span></summary>
+    <div class="brk">
+      <span>✈️</span><span>Flights ${forPeople()}</span><span>${money(w.flights)}</span>
+      <span>🏨</span><span>${w.nights} night${w.nights > 1 ? "s" : ""} × ${money(w.room)} (${state.stay === "mid" ? "mid-range" : "budget"}, ${stayNote})</span><span>${money(w.stay)}</span>
+      <span>${w.byTaxi ? "🚕" : "🚌"}</span><span>Airport both ways, ${w.byTaxi ? "taxi" : `${n === 1 ? "1 person" : n + " people"}`}${w.byTaxi ? "" : ` · taxi would be ${money(w.taxi)}`}</span><span>${money(w.transport)}</span>
+      <span>🍽️</span><span>${w.nights} × ${money(w.daily)} spending (travel days count half)</span><span>${money(w.spend)}</span>
+    </div>
+    <div class="how">${esc(c.how || "")}</div>
+    ${hotelLinks(t.city, t.out.dep.slice(0, 10), t.back.dep.slice(0, 10))}
+  </details>`;
+}
+
+function costsView() {
+  const n = state.adults;
+  const best = {};  // cheapest whole trip per city and trip type
+  for (const kind of ["weekend", "long_weekend", "week"])
+    for (const t of data.trips[kind] || []) {
+      const w = whole(t); if (!w) continue;
+      const k = t.city + "|" + kind;
+      if (!best[k] || w.total < best[k].total) best[k] = { total: w.total, t };
+    }
+  const cities = Object.keys(costs).map(city => {
+    const c = costs[city];
+    const day = (state.stay === "mid" ? c.stay_mid : c.stay_budget) + state.spendPP * n * c.level;
+    return { city, c, day };
+  }).sort((a, b) => a.day - b.day);
+  const lvl = l => l < 0.85 ? "cheap" : l < 1.05 ? "like Lisbon" : l < 1.3 ? "a bit dearer" : l < 1.6 ? "dear" : "very dear";
+  const controls = `<div class="ctl">
+    <b>Place to stay</b> (a room for ${n})
+    <div class="row">
+      <button class="chip ${state.stay === "budget" ? "on" : ""}" data-stay="budget">Budget</button>
+      <button class="chip ${state.stay === "mid" ? "on" : ""}" data-stay="mid">Mid-range</button>
+    </div>
+    <b>Spending a day ${forPeople()}</b> at Lisbon prices: <span class="val" id="spendVal">${money(state.spendPP * n)}</span>
+    <input type="range" id="spend" min="${10 * n}" max="${100 * n}" step="5" value="${Math.round(state.spendPP * n / 5) * 5}" aria-label="Spending a day">
+    <p>Food, drinks, coffee, small entries. Each city scales it by its price level (Paris about ×1.45, Krakow ×0.75).</p>
+    <p>🏨 <b>Live hotel prices:</b> every morning the scan looks up Google Hotels for the trips shown first (cheapest, cheapest a day, gold ones; about 170). Those trips use the live price for their dates and show <span class="live">🏨 live</span>; the others use the estimates below.${n === 1 ? " A room for 1 is counted at the price for 2: it is often the same, single rooms are sometimes a bit less." : ""}</p>
+  </div>`;
+  const cards = cities.map(({ city, c, day }) => {
+    const found = ["weekend", "long_weekend", "week"].map(k => best[city + "|" + k])
+      .map((b, i) => b ? `${["Weekend", "Long wknd", "Week"][i]} ${money(b.total)}` : null).filter(Boolean);
+    return `<div class="card">
+      <div class="top"><div class="city">${esc(city)}${passIcon(city)} <span class="lvl">${lvl(c.level)}</span></div>
+        <div><div class="price">${money(day)}</div><div class="pp">a day, stay + spending</div></div></div>
+      <div class="cgrid">
+        <span>🏨</span><span>Budget / mid-range, a night</span><span class="n">${money(c.stay_budget)} / ${money(c.stay_mid)}</span>
+        <span>🍽️</span><span>Spending a day (×${c.level})</span><span class="n">${money(state.spendPP * n * c.level)}</span>
+        <span>🚌</span><span>Airport bus/train, one way each</span><span class="n">${c.bus != null ? money(c.bus) : "—"}</span>
+        <span>🚕</span><span>Taxi or Uber, one way</span><span class="n">${money(c.taxi)}</span>
+      </div>
+      <div class="how">${esc(c.how || "")}</div>
+      ${c.passport ? `<div class="how">${PASS} ${esc(c.passport)}</div>` : ""}
+      ${found.length ? `<div class="how">Cheapest whole trip found: ${found.join(" · ")}</div>` : ""}
+      ${hotelLinks(city)}
+    </div>`;
+  }).join("");
+  return controls + (cards || `<div class="empty">No city costs yet (costs.json missing).</div>`);
+}
+
+function filtered() {
+  let list = [...(data.trips[state.kind] || [])];
+  if (state.noBagExtra) list = list.filter(t => !t.bag_extra);
+  if (state.dealsOnly) list = list.filter(t => dealPct(t));
+  if (state.month !== "all") list = list.filter(t => t.out.dep.slice(0, 7) === state.month);
+  list.sort((a, b) => sortKey(a) - sortKey(b) || a.total - b.total);
+  if (state.perCity) { const seen = new Set(); list = list.filter(t => !seen.has(t.city) && seen.add(t.city)); }
+  return list;
+}
+
+function switches() {
+  const goldCount = state.kind === "costs" ? 0 : (data.trips[state.kind] || []).filter(t => dealPct(t)).length;
+  document.getElementById("switches").innerHTML =
+    `<div class="seg" role="group" aria-label="Travellers">
+      <button data-adults="1" class="${state.adults === 1 ? "on" : ""}" aria-pressed="${state.adults === 1}">1 adult</button>
+      <button data-adults="2" class="${state.adults === 2 ? "on" : ""}" aria-pressed="${state.adults === 2}">2 adults</button>
+    </div>` + (state.kind === "costs" ? "" :
+    `<button class="tog ${state.dealsOnly ? "on" : ""}" data-f="dealsOnly" role="switch" aria-checked="${state.dealsOnly}">Gold deals only<span class="knob"></span></button>
+     <button class="info" id="goldInfo" aria-label="What is gold? ${goldCount} trips here">ⓘ</button>`);
+  const sub = document.getElementById("sub");
+  if (data.generated) sub.textContent = `Prices for ${people()}, round trip · updated ${when(data.generated)} · ${data.stats.cities} cities`;
+}
+
+function render() {
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.k === state.kind));
+  switches();
+  if (state.kind === "costs") {
+    document.getElementById("rule").textContent = "Estimated costs at each city, cheapest first. Your choices here also set the “Whole trip” price on every trip.";
+    document.getElementById("filters").innerHTML = "";
+    document.getElementById("months").innerHTML = "";
+    document.getElementById("list").innerHTML = costsView();
+    return;
+  }
+  document.getElementById("rule").textContent = rule();
+  const f = [
+    ["perCity", "1 per city"],
+    ["noBagExtra", "No 🧳 bag-fee airlines"],
+  ];
+  document.getElementById("filters").innerHTML =
+    `<select class="chip" id="sort" aria-label="Sort">${Object.entries(SORTS).map(([k, l]) =>
+      `<option value="${k}" ${state.sort === k ? "selected" : ""}>Sort: ${l}</option>`).join("")}</select>` +
+    f.map(([k, label]) => `<button class="chip ${state[k] ? "on" : ""}" data-f="${k}">${label}</button>`).join("");
+  const months = [...new Set((data.trips[state.kind] || []).map(t => t.out.dep.slice(0, 7)))].sort();
+  if (state.month !== "all" && !months.includes(state.month)) state.month = "all";
+  document.getElementById("months").innerHTML = [["all", "All months"], ...months.map(m =>
+    [m, MONTHS[+m.slice(5, 7) - 1] + (m.slice(0, 4) !== String(new Date().getFullYear()) ? " " + m.slice(2, 4) : "")])]
+    .map(([k, l]) => `<button class="chip ${state.month === k ? "on" : ""}" data-m="${k}">${l}</button>`).join("");
+
+  const list = filtered();
+  const shown = list.slice(0, state.shown);
+  shownList = shown;
+  document.getElementById("list").innerHTML = shown.length
+    ? shown.map((t, i) => card(t, i)).join("") + (list.length > shown.length
+        ? `<button class="more" id="more">Show more (${list.length - shown.length} left)</button>` : "")
+    : `<div class="empty">No trips match these filters.</div>`;
+}
+
+// ---------- refresh panel ----------
+const sheet = document.getElementById("sheet");
+const hint = html => { document.getElementById("scanHint").innerHTML = html; };
+const running = () => run && (run.status === "queued" || run.status === "in_progress");
+
+async function checkRun() {
+  if (!api) return;
+  clearTimeout(pollTimer);
+  try {
+    const h = { Accept: "application/vnd.github+json" };
+    if (token()) h.Authorization = `Bearer ${token()}`;
+    const r = await fetch(`${api}/runs?per_page=1`, { headers: h, cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const wasRunning = running();
+    run = (await r.json()).workflow_runs?.[0] || null;
+    if (wasRunning && !running()) { hint("✅ The scan has finished. Prices reloaded."); await load(); }
+  } catch (e) { /* no network or GitHub busy: just show what we know */ }
+  showRun();
+  if (running()) pollTimer = setTimeout(checkRun, (sheet.hidden ? 120 : 60) * 1000);
+}
+
+function showRun() {
+  const line = document.getElementById("runline");
+  line.textContent = running()
+    ? `🔄 New scan ${run.status === "queued" ? "waiting to start" : "running since " + clock(run.run_started_at || run.created_at)}, about ${SCAN_MINUTES} min`
+    : "";
+  const p = [];
+  if (running()) p.push(`<p>🔄 <b>A scan is ${run.status === "queued" ? "waiting to start" : "running"}</b>, started ${clock(run.run_started_at || run.created_at)}. It takes about ${SCAN_MINUTES} minutes; this page reloads itself when it ends.</p>`);
+  if (status) {
+    const pct = Math.round(status.coverage * 100);
+    p.push(`<p>Last scan ended ${esc(when(status.finished))}: ${status.searches.toLocaleString("en-GB")} searches, ${status.failed} failed.</p>`);
+    p.push(pct >= 90
+      ? `<p>${pct}% of prices are fresh, so the list shows that scan's prices.</p>`
+      : `<p>New prices are still being collected: <b>${pct}%</b> ready. The list switches to them at 90%; until then it shows the prices from ${esc(when(data.generated))}.</p>`);
+  } else if (data) p.push(`<p>Prices on this page are from ${esc(when(data.generated))}.</p>`);
+  if (!running() && run && run.conclusion && run.conclusion !== "success")
+    p.push(`<p>⚠️ The last scan on GitHub ended with “${esc(run.conclusion)}”. <a href="${esc(run.html_url)}" target="_blank" rel="noopener">See it</a></p>`);
+  document.getElementById("scanStatus").innerHTML = p.join("") || "<p>No scan information yet.</p>";
+  const btn = document.getElementById("scanNow");
+  btn.hidden = !gh;
+  btn.disabled = running();
+  btn.textContent = running() ? "A scan is already running" : token() ? "Start a new scan now" : "Start a new scan (opens GitHub)";
+  showSetup();
+}
+
+function showSetup() {
+  const box = document.getElementById("setup");
+  box.hidden = !gh;
+  if (!gh) return;
+  document.getElementById("setupTitle").textContent = token() ? "One-tap scans: on" : "Set up one-tap scans";
+  document.getElementById("setupBody").innerHTML = token()
+    ? `<p class="small">A GitHub key is saved on this phone, so <b>Start a new scan now</b> works with one tap.</p>
+       <button class="link" id="forget">Remove the key from this phone</button>`
+    : `<ol>
+        <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → new key</a> (log in if asked).</li>
+        <li>Name: <b>Trip scanner button</b>. Expiration: <b>1 year</b>.</li>
+        <li>Repository access: <b>Only select repositories</b> → <b>${esc(repo)}</b>.</li>
+        <li>Permissions → Repository → <b>Actions</b>: <b>Read and write</b>. Nothing else.</li>
+        <li>Tap <b>Generate token</b>, copy it, paste it here and tap Save.</li>
+      </ol>
+      <div class="tokrow"><input id="tok" type="password" autocomplete="off" placeholder="github_pat_…"><button id="saveTok">Save</button></div>
+      <p class="small">The key stays only on this phone, in this app. It can only start scans of ${esc(repo)}, nothing else.
+      If you added the page to your home screen, set it up there (it keeps its own storage, apart from Safari).</p>`;
+}
+
+async function startScan() {
+  if (!token()) {
+    window.open(`${gh}/actions/workflows/scan.yml`, "_blank", "noopener");
+    hint("GitHub opens: tap <b>Run workflow</b>, then the green <b>Run workflow</b>. Or set up one-tap scans below.");
+    return;
+  }
+  const btn = document.getElementById("scanNow");
+  btn.disabled = true; hint("Starting…");
+  try {
+    const r = await fetch(`${api}/dispatches`, { method: "POST",
+      headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token()}` },
+      body: JSON.stringify({ ref: "main" }) });
+    if (r.ok) {
+      hint(`✅ Scan started. It takes about ${SCAN_MINUTES} minutes; you can close this page.`);
+      run = { status: "queued", created_at: new Date().toISOString() };
+      showRun();
+      setTimeout(checkRun, 8000);
+      return;
+    }
+    hint(r.status === 401 ? "❌ GitHub didn't accept the key (expired or mistyped). Remove it and set it up again below."
+      : r.status === 403 || r.status === 404 ? `❌ The key isn't allowed to start scans: it needs <b>Actions: Read and write</b> on ${esc(repo)}.`
+      : `❌ GitHub answered ${r.status}. Try again later.`);
+  } catch (e) {
+    hint("❌ Couldn't reach GitHub. Check the internet connection.");
+  }
+  btn.disabled = false;
+}
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "openRefresh") { sheet.hidden = false; hint(""); showRun(); checkRun(); return; }
+  if (b.id === "closeRefresh") { sheet.hidden = true; return; }
+  if (b.id === "reload") { hint("Reloading…"); await load(); await checkRun(); hint("✅ Reloaded " + clock(new Date().toISOString()) + "."); return; }
+  if (b.id === "scanNow") { startScan(); return; }
+  if (b.id === "saveTok") {
+    const v = document.getElementById("tok").value.trim();
+    if (!/^(github_pat_|ghp_)\w{20,}$/.test(v)) { hint("❌ That doesn't look like a GitHub key (it starts with github_pat_)."); return; }
+    store.set("trip-gh-key", v); hint("✅ Key saved. Now tap <b>Start a new scan now</b>."); showRun(); return;
+  }
+  if (b.dataset.close) { document.getElementById(b.dataset.close).hidden = true; return; }
+  if (b.dataset.gold != null || b.id === "goldInfo") {
+    document.getElementById("goldBody").innerHTML = goldExplain(b.dataset.gold != null ? shownList[+b.dataset.gold] : null);
+    document.getElementById("goldSheet").hidden = false; return;
+  }
+  if (b.id === "forget") { store.set("trip-gh-key", null); hint("Key removed from this phone."); showRun(); return; }
+  if (!data) return;
+  if (b.dataset.k) { state.kind = b.dataset.k; state.shown = 40; window.scrollTo(0, 0); }
+  else if (b.dataset.stay) { state.stay = b.dataset.stay; savePrefs(); }
+  else if (b.dataset.adults) { state.adults = +b.dataset.adults; savePrefs(); }
+  else if (b.dataset.f) { state[b.dataset.f] = !state[b.dataset.f]; state.shown = 40; savePrefs(); }
+  else if (b.dataset.m) { state.month = b.dataset.m; state.shown = 40; }
+  else if (b.id === "more") state.shown += 40;
+  else return;
+  render();
+});
+document.querySelectorAll(".sheet").forEach(s => s.addEventListener("click", e => { if (e.target === s) s.hidden = true; }));
+document.addEventListener("change", e => {
+  if (e.target.id === "sort") { state.sort = e.target.value; state.shown = 40; savePrefs(); render(); }
+  if (e.target.id === "spend") { state.spendPP = +e.target.value / state.adults; savePrefs(); render(); }
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "spend") document.getElementById("spendVal").textContent = money(+e.target.value);
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden && running()) checkRun(); });
+
+async function getJson(file) {
+  const r = await fetch(file + "?t=" + Date.now(), { cache: "no-store" });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+async function load() {
+  const file = new URLSearchParams(location.search).get("file") || "results.json";
+  try { data = await getJson(file); } catch (e) {
+    document.getElementById("sub").textContent = "No results yet: the first scan hasn't finished.";
+    return;
+  }
+  try { status = await getJson("status.json"); } catch (e) { status = null; }
+  try { costs = (await getJson("costs.json")).cities || {}; } catch (e) { costs = {}; }
+  try { stays = (await getJson("stays.json")).stays || {}; } catch (e) { stays = {}; }
+  computeUsual();
+  const hours = (Date.now() - new Date(data.generated)) / 36e5;
+  const st = data.stats;
+  const notes = [];
+  if (status && status.coverage < 0.9 && new Date(status.finished) > new Date(data.generated)) {
+    const perRun = status.searches / status.needed;
+    const runs = status.searches >= 500 ? Math.ceil((0.9 - status.coverage) / perRun) : null;
+    notes.push(["info", `ℹ️ New prices are being collected (${Math.round(status.coverage * 100)}% ready). ` +
+      `This list keeps the prices from ${when(data.generated)} until 90% are ready` +
+      (runs ? `, about ${runs} more daily scan${runs > 1 ? "s" : ""}.` : ".")]);
+  } else if (hours > 36) notes.push(["", `⚠️ These prices are ${Math.round(hours / 24)} days old: the daily scan may have stopped.`]);
+  if (st.failed > st.searches * 0.1) notes.push(["", `⚠️ ${st.failed} of ${st.searches} searches failed in the scan behind this list, so some trips may be missing.`]);
+  document.getElementById("notice").innerHTML = notes.map(([c, n]) => `<div class="notice ${c}">${esc(n)}</div>`).join("");
+  const last = status || { searches: st.searches, failed: st.failed, seconds: st.seconds };
+  document.getElementById("foot").innerHTML = `<ul>
+    <li>Prices come from Google Flights, economy, without a cabin bag. The scan prices 2 adults; with <b>1 adult</b> the page shows half (one seat at the same fare). Each trip pairs the cheapest flight out with the cheapest flight back, so they may be two separate tickets.</li>
+    <li><b>Sort</b>: <b>Flights only</b> = just the plane tickets; <b>Whole trip</b> = flights + place to stay + airport transport + spending. <b>total €</b> = the price of the whole trip; <b>€/day</b> = that price divided by the days of the trip (so a cheap week can beat a weekend).</li>
+    <li><b>1 per city</b> = only the cheapest trip of each city. <b>No 🧳 bag-fee airlines</b> = hides Ryanair, easyJet, Wizz and others whose cheapest fare only allows a small under-seat bag.</li>
+    <li><b>Gold ring and −X% tag = good deal:</b> the tag says how much cheaper than usual; the flights cost a day at least ${Math.round((1 - DEAL) * 100)}% less than usual for that city and trip type (usual = the middle price of all its trips in the list). It compares like with like, so a cheap Paris weekend can get one, not just cities that are always cheap.</li>
+    <li><b>Whole trip</b> adds estimated costs to the flights: nights × a room, airport bus or train both ways, and spending a day (set in 💶 Costs; the two travel days count as half days). Trips marked <span class="live">🏨 live</span> use that morning's Google Hotels prices for their dates (about 18 hotels rated 3.5+ out of 5: budget = one of the cheapest, mid-range = the middle price); the rest use typical off-peak estimates, and summer and holidays cost more. Tap a trip's hotel buttons for real prices on its dates.</li>
+    ${gh ? `<li><a href="${gh}/edit/main/costs.toml">Change city costs</a> (GitHub login needed)</li>` : ""}
+    <li>Prices change: tap <b>Check on Google Flights</b> to see today's price, set the bags filter, and book.</li>
+    <li>${PASS} = an ID card is not enough: take your passport (and any online permit named on the trip). Rules change, so check before booking.</li>
+    <li>🧳 = low-cost airline whose cheapest fare only allows a small under-seat bag.</li>
+    ${gh ? `<li><a href="${gh}/edit/main/settings.toml">Change cities or times</a> (GitHub login needed)</li>` : ""}
+    <li>Last scan: ${last.searches ? `${last.searches} searches in ${Math.round(last.seconds / 60)} min, ${last.failed} failed` : "nothing needed refreshing (all prices under a day old)"}. Each day refreshes the oldest prices first, so the whole list is renewed every 2–3 days.</li>
+  </ul>`;
+  render();
+  showRun();
+}
+load().then(checkRun);
+</script>
+</body>
+</html>
